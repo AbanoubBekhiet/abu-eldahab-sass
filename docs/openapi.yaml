@@ -1,0 +1,883 @@
+openapi: 3.1.0
+info:
+  title: Multi-Tenant Mobile Store SaaS API
+  version: 1.0.0
+  description: |
+    Versioned REST API (`/api/v1`) powering:
+    - Customer Mobile App (Expo React Native) via Sanctum Bearer tokens + `X-Tenant-ID` / `X-Tenant-Slug`
+    - Merchant Dashboard & Super Admin Portal (React Web) via Sanctum SPA cookie / Bearer token
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Laravel API Server
+
+tags:
+  - name: Auth
+  - name: Storefront Config & Catalog
+  - name: Storefront Auth & Profile
+  - name: Storefront Cart & Checkout
+  - name: Storefront Orders
+  - name: Merchant Onboarding & Settings
+  - name: Merchant Overview
+  - name: Merchant Categories
+  - name: Merchant Products
+  - name: Merchant Orders
+  - name: Merchant Carts & Customers
+  - name: Super Admin Tenants
+  - name: Super Admin Oversight & Settings
+
+components:
+  securitySchemes:
+    sanctumCookie:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+    sanctumBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: SanctumToken
+  parameters:
+    TenantHeader:
+      name: X-Tenant-Slug
+      in: header
+      required: true
+      description: Merchant slug (or UUID via `X-Tenant-ID`) identifying the tenant storefront.
+      schema:
+        type: string
+  schemas:
+    PaginationMeta:
+      type: object
+      properties:
+        current_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        last_page: { type: integer }
+        next_cursor: { type: string, nullable: true }
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    TenantConfig:
+      type: object
+      properties:
+        uuid: { type: string, format: uuid }
+        slug: { type: string }
+        app_name: { type: string }
+        app_name_en: { type: string, nullable: true }
+        status: { type: string, enum: [pending_onboarding, active, suspended] }
+        logo_url: { type: string, nullable: true }
+        logo_thumb_url: { type: string, nullable: true }
+        colors:
+          type: object
+          properties:
+            primary: { type: string, example: "#1B365D" }
+            secondary: { type: string, example: "#005A9C" }
+            accent: { type: string, example: "#60C1E5" }
+        contact:
+          type: object
+          properties:
+            phone: { type: string, nullable: true }
+            whatsapp: { type: string, nullable: true }
+            email: { type: string, nullable: true }
+            address: { type: string, nullable: true }
+            delivery_area: { type: string, nullable: true }
+            social_links:
+              type: object
+              additionalProperties: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        currency: { type: string, example: "EGP" }
+        delivery_fee: { type: number }
+        free_delivery_threshold: { type: number, nullable: true }
+        opening_time: { type: string, nullable: true }
+        closing_time: { type: string, nullable: true }
+        onboarded_at: { type: string, format: date-time, nullable: true }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        tenant_id: { type: integer, nullable: true }
+        name: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        role: { type: string, enum: [super_admin, merchant_admin, staff, customer] }
+        status: { type: string, enum: [active, suspended] }
+        locale: { type: string, enum: [ar, en] }
+        impersonating: { type: boolean }
+        impersonated_tenant_id: { type: integer, nullable: true }
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        parent_id: { type: integer, nullable: true }
+        name: { type: string }
+        name_en: { type: string, nullable: true }
+        slug: { type: string }
+        description: { type: string, nullable: true }
+        image_url: { type: string, nullable: true }
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+        products_count: { type: integer }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/Category" }
+    ProductVariant:
+      type: object
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        label_en: { type: string, nullable: true }
+        sku: { type: string, nullable: true }
+        price: { type: number }
+        compare_at_price: { type: number, nullable: true }
+        stock_quantity: { type: integer }
+        is_default: { type: boolean }
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        category_id: { type: integer }
+        category_name: { type: string }
+        name: { type: string }
+        name_en: { type: string, nullable: true }
+        slug: { type: string }
+        sku: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        price: { type: number }
+        compare_at_price: { type: number, nullable: true }
+        stock_quantity: { type: integer }
+        low_stock_threshold: { type: integer }
+        unit_label: { type: string }
+        status: { type: string, enum: [draft, active, out_of_stock, archived] }
+        is_featured: { type: boolean }
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              url: { type: string }
+              thumb_url: { type: string }
+        variants:
+          type: array
+          items: { $ref: "#/components/schemas/ProductVariant" }
+    Cart:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [active, converted, abandoned] }
+        items_count: { type: integer }
+        subtotal: { type: number }
+        last_activity_at: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              product_id: { type: integer }
+              product_variant_id: { type: integer, nullable: true }
+              name: { type: string }
+              variant_label: { type: string, nullable: true }
+              image_url: { type: string, nullable: true }
+              unit_price: { type: number }
+              quantity: { type: integer }
+              line_total: { type: number }
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        tenant_id: { type: integer }
+        order_number: { type: string }
+        status: { type: string, enum: [pending, confirmed, preparing, out_for_delivery, delivered, cancelled] }
+        payment_method: { type: string, enum: [cod, card, wallet] }
+        payment_status: { type: string, enum: [unpaid, paid, refunded] }
+        delivery_slot: { type: string, enum: [instant, scheduled] }
+        scheduled_at: { type: string, format: date-time, nullable: true }
+        subtotal: { type: number }
+        delivery_fee: { type: number }
+        discount_amount: { type: number }
+        total: { type: number }
+        customer_name: { type: string }
+        customer_phone: { type: string }
+        shipping_address: { type: object }
+        placed_at: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              product_id: { type: integer, nullable: true }
+              name: { type: string }
+              variant_label: { type: string, nullable: true }
+              unit_price: { type: number }
+              quantity: { type: integer }
+              line_total: { type: number }
+        status_history:
+          type: array
+          items:
+            type: object
+            properties:
+              from_status: { type: string, nullable: true }
+              to_status: { type: string }
+              note: { type: string, nullable: true }
+              created_at: { type: string, format: date-time }
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Dashboard login (super_admin, merchant_admin, staff)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: Authenticated user + tenant summary }
+        "401": { description: Invalid credentials }
+        "403": { description: Account or tenant suspended }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Revoke dashboard session / token
+      responses:
+        "204": { description: Logged out }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Current dashboard user, permissions, tenant config, and impersonation state
+      responses:
+        "200": { description: Current actor context }
+
+  /storefront/config:
+    get:
+      tags: [Storefront Config & Catalog]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Fetch cached merchant app branding, colors, and contact info for mobile runtime theming
+      responses:
+        "200":
+          description: Tenant config
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/TenantConfig" }
+        "403": { description: Tenant suspended }
+        "404": { description: Tenant not found }
+
+  /storefront/categories:
+    get:
+      tags: [Storefront Config & Catalog]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: List active hierarchical categories for the tenant
+      responses:
+        "200": { description: Categories tree }
+
+  /storefront/products:
+    get:
+      tags: [Storefront Config & Catalog]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: category_id, in: query, schema: { type: integer } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: featured, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, price_asc, price_desc, popular] } }
+        - { name: cursor, in: query, schema: { type: string } }
+      summary: Paginated active products for the tenant
+      responses:
+        "200": { description: Paginated product list }
+
+  /storefront/products/{product}:
+    get:
+      tags: [Storefront Config & Catalog]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: product, in: path, required: true, schema: { type: integer } }
+      summary: Product detail with variants & media
+      responses:
+        "200": { description: Product detail }
+        "404": { description: Not found in tenant }
+
+  /storefront/auth/register:
+    post:
+      tags: [Storefront Auth & Profile]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Register mobile customer under the active tenant
+      responses:
+        "201": { description: Customer + Sanctum bearer token }
+
+  /storefront/auth/login:
+    post:
+      tags: [Storefront Auth & Profile]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Login mobile customer under the active tenant (phone or email)
+      responses:
+        "200": { description: Customer + Sanctum bearer token }
+
+  /storefront/auth/logout:
+    post:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Revoke mobile bearer token
+      responses:
+        "204": { description: Logged out }
+
+  /storefront/profile:
+    get:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Customer profile
+      responses:
+        "200": { description: Customer profile }
+    patch:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Update customer profile & locale
+      responses:
+        "200": { description: Updated profile }
+
+  /storefront/addresses:
+    get:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: List customer addresses
+      responses:
+        "200": { description: Address list }
+    post:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Create address
+      responses:
+        "201": { description: Created address }
+
+  /storefront/addresses/{address}:
+    patch:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: address, in: path, required: true, schema: { type: integer } }
+      summary: Update address
+      responses:
+        "200": { description: Updated address }
+    delete:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: address, in: path, required: true, schema: { type: integer } }
+      summary: Delete address
+      responses:
+        "204": { description: Deleted }
+
+  /storefront/favorites:
+    get:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: List favorite products
+      responses:
+        "200": { description: Favorite products }
+
+  /storefront/favorites/{product}:
+    post:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: product, in: path, required: true, schema: { type: integer } }
+      summary: Add product to favorites
+      responses:
+        "201": { description: Favorited }
+    delete:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: product, in: path, required: true, schema: { type: integer } }
+      summary: Remove product from favorites
+      responses:
+        "204": { description: Unfavorited }
+
+  /storefront/push-tokens:
+    post:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Register Expo push token for customer
+      responses:
+        "200": { description: Token registered }
+
+  /storefront/notifications:
+    get:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: List customer notifications
+      responses:
+        "200": { description: Notifications }
+
+  /storefront/notifications/read-all:
+    post:
+      tags: [Storefront Auth & Profile]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Mark customer notifications as read
+      responses:
+        "204": { description: Marked read }
+
+  /storefront/cart:
+    get:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Get customer active cart
+      responses:
+        "200": { description: Active cart }
+    delete:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Clear active cart
+      responses:
+        "204": { description: Cleared }
+
+  /storefront/cart/items:
+    post:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Add item to active cart
+      responses:
+        "200": { description: Updated cart }
+
+  /storefront/cart/items/{item}:
+    patch:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: item, in: path, required: true, schema: { type: integer } }
+      summary: Update cart item quantity
+      responses:
+        "200": { description: Updated cart }
+    delete:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: item, in: path, required: true, schema: { type: integer } }
+      summary: Remove item from cart
+      responses:
+        "200": { description: Updated cart }
+
+  /storefront/cart/sync:
+    post:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Merge offline MMKV cart items with server cart
+      responses:
+        "200": { description: Synced cart }
+
+  /storefront/checkout:
+    post:
+      tags: [Storefront Cart & Checkout]
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/TenantHeader" }]
+      summary: Atomically place order from active cart, verify & decrement stock, dispatch notifications
+      responses:
+        "201": { description: Order created }
+        "422": { description: Validation or out-of-stock error }
+
+  /storefront/orders:
+    get:
+      tags: [Storefront Orders]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: group, in: query, schema: { type: string, enum: [active, past] } }
+      summary: Customer order history
+      responses:
+        "200": { description: Paginated orders }
+
+  /storefront/orders/{order}:
+    get:
+      tags: [Storefront Orders]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: order, in: path, required: true, schema: { type: integer } }
+      summary: Order details + live status timeline
+      responses:
+        "200": { description: Order details }
+
+  /storefront/orders/{order}/reorder:
+    post:
+      tags: [Storefront Orders]
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/TenantHeader" }
+        - { name: order, in: path, required: true, schema: { type: integer } }
+      summary: Add available items from past order back into active cart
+      responses:
+        "200": { description: Updated cart }
+
+  /merchant/onboarding:
+    post:
+      tags: [Merchant Onboarding & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Complete merchant onboarding (app name, logo, brand colors, contact info only)
+      responses:
+        "200": { description: Tenant activated / onboarded }
+
+  /merchant/settings:
+    get:
+      tags: [Merchant Onboarding & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Get merchant app branding & operational settings
+      responses:
+        "200": { description: Tenant settings }
+    patch:
+      tags: [Merchant Onboarding & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Update merchant branding, contact info, working hours, delivery fees
+      responses:
+        "200": { description: Updated settings }
+
+  /merchant/settings/logo:
+    post:
+      tags: [Merchant Onboarding & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Upload or replace merchant app logo/icon
+      responses:
+        "200": { description: Updated logo URLs }
+
+  /merchant/overview:
+    get:
+      tags: [Merchant Overview]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Merchant KPIs, 7-day revenue series, category breakdown, recent activities, top products
+      responses:
+        "200": { description: Overview metrics }
+
+  /merchant/categories:
+    get:
+      tags: [Merchant Categories]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: List nested tenant categories
+      responses:
+        "200": { description: Categories list/tree }
+    post:
+      tags: [Merchant Categories]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Create category (with optional parent_id and image)
+      responses:
+        "201": { description: Created category }
+
+  /merchant/categories/reorder:
+    patch:
+      tags: [Merchant Categories]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Bulk update category sort_order / parent_id
+      responses:
+        "200": { description: Reordered }
+
+  /merchant/categories/{category}:
+    patch:
+      tags: [Merchant Categories]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: category, in: path, required: true, schema: { type: integer } }]
+      summary: Update category
+      responses:
+        "200": { description: Updated category }
+    delete:
+      tags: [Merchant Categories]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: category, in: path, required: true, schema: { type: integer } }]
+      summary: Soft-delete category
+      responses:
+        "204": { description: Deleted }
+
+  /merchant/products:
+    get:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Paginated tenant products + inventory summary counts
+      responses:
+        "200": { description: Products list }
+    post:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Create product with variants and images
+      responses:
+        "201": { description: Created product }
+
+  /merchant/products/{product}:
+    get:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: product, in: path, required: true, schema: { type: integer } }]
+      summary: Get product details
+      responses:
+        "200": { description: Product detail }
+    patch:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: product, in: path, required: true, schema: { type: integer } }]
+      summary: Update product, stock, status, variants
+      responses:
+        "200": { description: Updated product }
+    delete:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: product, in: path, required: true, schema: { type: integer } }]
+      summary: Soft-delete product
+      responses:
+        "204": { description: Deleted }
+
+  /merchant/products/{product}/media:
+    post:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: product, in: path, required: true, schema: { type: integer } }]
+      summary: Upload product image(s)
+      responses:
+        "201": { description: Uploaded media }
+
+  /merchant/products/{product}/media/{media}:
+    delete:
+      tags: [Merchant Products]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters:
+        - { name: product, in: path, required: true, schema: { type: integer } }
+        - { name: media, in: path, required: true, schema: { type: integer } }
+      summary: Delete product image
+      responses:
+        "204": { description: Deleted }
+
+  /merchant/orders:
+    get:
+      tags: [Merchant Orders]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Filterable, searchable tenant orders + status counts
+      responses:
+        "200": { description: Orders list }
+
+  /merchant/orders/{order}:
+    get:
+      tags: [Merchant Orders]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: order, in: path, required: true, schema: { type: integer } }]
+      summary: Order detail with items, address, and history
+      responses:
+        "200": { description: Order detail }
+
+  /merchant/orders/{order}/status:
+    patch:
+      tags: [Merchant Orders]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: order, in: path, required: true, schema: { type: integer } }]
+      summary: Transition order status & notify customer
+      responses:
+        "200": { description: Status updated }
+
+  /merchant/active-carts:
+    get:
+      tags: [Merchant Carts & Customers]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: List tenant active/abandoned carts
+      responses:
+        "200": { description: Active carts }
+
+  /merchant/customers:
+    get:
+      tags: [Merchant Carts & Customers]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: List tenant customers with spend & order counts
+      responses:
+        "200": { description: Customers list }
+
+  /merchant/customers/{customer}:
+    get:
+      tags: [Merchant Carts & Customers]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: customer, in: path, required: true, schema: { type: integer } }]
+      summary: Customer detail + order history
+      responses:
+        "200": { description: Customer detail }
+
+  /merchant/customers/{customer}/status:
+    patch:
+      tags: [Merchant Carts & Customers]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: customer, in: path, required: true, schema: { type: integer } }]
+      summary: Suspend or activate customer account
+      responses:
+        "200": { description: Status updated }
+
+  /merchant/staff:
+    get:
+      tags: [Merchant Carts & Customers]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: List merchant staff accounts
+      responses:
+        "200": { description: Staff list }
+    post:
+      tags: [Merchant Carts & Customers]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Create staff account under merchant
+      responses:
+        "201": { description: Staff created }
+
+  /merchant/notifications:
+    get:
+      tags: [Merchant Overview]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Merchant notifications feed
+      responses:
+        "200": { description: Notifications }
+
+  /merchant/notifications/read-all:
+    post:
+      tags: [Merchant Overview]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Mark merchant notifications read
+      responses:
+        "204": { description: Marked read }
+
+  /admin/overview:
+    get:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Platform-wide GMV, active orders, active tenants, charts, top merchants
+      responses:
+        "200": { description: Platform overview }
+
+  /admin/tenants:
+    get:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: List all tenants with metrics, status filter, and search
+      responses:
+        "200": { description: Tenants list }
+    post:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Create tenant + initial merchant_admin user
+      responses:
+        "201": { description: Tenant created }
+
+  /admin/tenants/{tenant}:
+    get:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: tenant, in: path, required: true, schema: { type: integer } }]
+      summary: View tenant full detail and metrics
+      responses:
+        "200": { description: Tenant detail }
+
+  /admin/tenants/{tenant}/suspend:
+    patch:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: tenant, in: path, required: true, schema: { type: integer } }]
+      summary: Suspend tenant (audited)
+      responses:
+        "200": { description: Tenant suspended }
+
+  /admin/tenants/{tenant}/activate:
+    patch:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: tenant, in: path, required: true, schema: { type: integer } }]
+      summary: Activate tenant (audited)
+      responses:
+        "200": { description: Tenant activated }
+
+  /admin/tenants/{tenant}/impersonate:
+    post:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: tenant, in: path, required: true, schema: { type: integer } }]
+      summary: Start audited impersonation session scoped to target tenant
+      responses:
+        "200": { description: Impersonation started }
+
+  /admin/impersonate/stop:
+    post:
+      tags: [Super Admin Tenants]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: End active impersonation session (audited)
+      responses:
+        "200": { description: Impersonation ended }
+
+  /admin/orders:
+    get:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Cross-tenant read-only orders list
+      responses:
+        "200": { description: Cross-tenant orders }
+
+  /admin/orders/{order}:
+    get:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      parameters: [{ name: order, in: path, required: true, schema: { type: integer } }]
+      summary: Cross-tenant read-only order detail
+      responses:
+        "200": { description: Order detail }
+
+  /admin/active-carts:
+    get:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Cross-tenant read-only active carts
+      responses:
+        "200": { description: Cross-tenant active carts }
+
+  /admin/settings:
+    get:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Get platform settings
+      responses:
+        "200": { description: Settings }
+    patch:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: Update platform settings (audited)
+      responses:
+        "200": { description: Updated settings }
+
+  /admin/audit-logs:
+    get:
+      tags: [Super Admin Oversight & Settings]
+      security: [{ sanctumCookie: [] }, { sanctumBearer: [] }]
+      summary: List audited Super Admin & impersonation events
+      responses:
+        "200": { description: Audit log entries }

@@ -1,0 +1,118 @@
+<?php
+
+use App\Enums\TenantStatus;
+use App\Enums\UserRole;
+use App\Models\Tenant;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+
+beforeEach(function (): void {
+    $this->seed(RolePermissionSeeder::class);
+});
+
+it('does not expose public merchant self-registration', function (): void {
+    $this->postJson('/api/v1/auth/register', [
+        'name' => 'Random User',
+        'email' => 'random@example.com',
+        'password' => 'password123',
+    ])->assertNotFound();
+});
+
+it('creates merchant via super admin, enforces onboarding, and activates storefront config', function (): void {
+    Storage::fake('public');
+
+    $superAdmin = User::factory()->create(['tenant_id' => null, 'email' => 'super@platform.test']);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    Sanctum::actingAs($superAdmin);
+
+    $createRes = $this->postJson('/api/v1/admin/tenants', [
+        'app_name' => 'متجر النور',
+        'slug' => 'alnoor-store',
+        'admin_name' => 'أحمد التاجر',
+        'admin_email' => 'owner@alnoor.eg',
+        'admin_phone' => '+201001122334',
+        'admin_password' => 'secret1234',
+    ])->assertCreated();
+
+    expect($createRes->json('data.status'))->toBe(TenantStatus::PendingOnboarding->value);
+
+    // Clear in-memory Sanctum::actingAs guard before logging in as the merchant
+    auth()->forgetGuards();
+
+    // Merchant logs in via /auth/login
+    $loginRes = $this->postJson('/api/v1/auth/login', [
+        'email' => 'owner@alnoor.eg',
+        'password' => 'secret1234',
+        'device_name' => 'dashboard-test',
+    ])->assertOk();
+
+    $token = $loginRes->json('data.token');
+    expect($token)->not->toBeEmpty();
+
+    // Storefront is blocked before onboarding completes
+    $this->getJson('/api/v1/storefront/config', ['X-Tenant-Slug' => 'alnoor-store'])
+        ->assertForbidden();
+
+    // Merchant cannot manage products before onboarding completes
+    $this->withToken($token)
+        ->getJson('/api/v1/merchant/products')
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'ONBOARDING_REQUIRED');
+
+    // Merchant completes onboarding (only logo, app name, colors, contact info)
+    $logo = UploadedFile::fake()->image('logo.png', 256, 256);
+    $onboardRes = $this->withToken($token)
+        ->post('/api/v1/merchant/onboarding', [
+            'app_name' => 'تطبيق النور الذهبي',
+            'primary_color' => '#1B365D',
+            'secondary_color' => '#005A9C',
+            'accent_color' => '#60C1E5',
+            'phone' => '+201001122334',
+            'whatsapp' => '+201001122334',
+            'email' => 'support@alnoor.eg',
+            'address' => 'القاهرة، مدينة نصر',
+            'social_links' => [
+                'instagram' => 'https://instagram.com/alnoor',
+            ],
+            'logo' => $logo,
+        ], ['Accept' => 'application/json'])
+        ->assertOk();
+
+    expect($onboardRes->json('data.status'))->toBe(TenantStatus::Active->value)
+        ->and($onboardRes->json('data.app_name'))->toBe('تطبيق النور الذهبي');
+
+    // Now Storefront config (guest) & Merchant store management endpoints succeed
+    auth()->forgetGuards();
+    $this->withoutToken()
+        ->getJson('/api/v1/storefront/config', ['X-Tenant-Slug' => 'alnoor-store'])
+        ->assertOk()
+        ->assertJsonPath('data.colors.primary', '#1B365D')
+        ->assertJsonPath('data.contact.whatsapp', '+201001122334');
+
+    auth()->forgetGuards();
+    $this->withToken($token)
+        ->getJson('/api/v1/merchant/products')
+        ->assertOk();
+});
+
+it('allows the same phone number to register as independent customers in two different tenants', function (): void {
+    Tenant::factory()->create(['slug' => 'store-one']);
+    Tenant::factory()->create(['slug' => 'store-two']);
+
+    $payload = [
+        'name' => 'أحمد علي',
+        'phone' => '+201099887766',
+        'password' => 'secret123',
+        'password_confirmation' => 'secret123',
+    ];
+
+    $this->postJson('/api/v1/storefront/auth/register', $payload, ['X-Tenant-Slug' => 'store-one'])
+        ->assertCreated();
+
+    $this->postJson('/api/v1/storefront/auth/register', $payload, ['X-Tenant-Slug' => 'store-two'])
+        ->assertCreated();
+});

@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    direction: rtl;
+    font-family: 'Tajawal', sans-serif;
+  }
+
+  body {
+    background-color: #F9FBF9;
+    color: #1F241F;
+  }
+}

@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Http\Resources\Admin;
+
+use App\Models\Tenant;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin Tenant
+ *
+ * @property int|null $products_count
+ * @property int|null $orders_count
+ * @property float|string|null $orders_sum_total
+ */
+class TenantResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $logo = $this->getFirstMedia('logo');
+
+        return [
+            'id' => $this->id,
+            'uuid' => $this->uuid,
+            'slug' => $this->slug,
+            'app_name' => $this->app_name,
+            'app_name_en' => $this->app_name_en,
+            'status' => $this->status->value,
+            'logo_url' => $logo?->getUrl(),
+            'logo_thumb_url' => $logo?->hasGeneratedConversion('thumb') ? $logo->getUrl('thumb') : $logo?->getUrl(),
+            'colors' => [
+                'primary' => $this->primary_color,
+                'secondary' => $this->secondary_color,
+                'accent' => $this->accent_color,
+            ],
+            'phone' => $this->phone,
+            'whatsapp' => $this->whatsapp,
+            'email' => $this->email,
+            'address' => $this->address,
+            'delivery_area' => $this->delivery_area,
+            'social_links' => $this->social_links ?? (object) [],
+            'products_count' => (int) ($this->products_count ?? 0),
+            'orders_count' => (int) ($this->orders_count ?? 0),
+            'total_sales' => (float) ($this->orders_sum_total ?? 0),
+            'onboarded_at' => $this->onboarded_at?->toIso8601String(),
+            'suspended_at' => $this->suspended_at?->toIso8601String(),
+            'suspension_reason' => $this->suspension_reason,
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}

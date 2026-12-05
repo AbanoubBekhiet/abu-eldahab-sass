@@ -1,0 +1,148 @@
+/*
+ * Semantic design tokens derived from Google Stitch (Color Hunt #1B365D / #005A9C / #60C1E5 / #A0E0EF).
+ * Never hardcode hex colors inside components — always reference semantic token classes.
+ */
+:root {
+  /* Brand & Runtime-Overridable Tokens */
+  --token-primary: #1b365d;
+  --token-on-primary: #ffffff;
+  --token-primary-hover: #143057;
+  --token-primary-deep: #001b3d;
+  --token-secondary: #005a9c;
+  --token-on-secondary: #ffffff;
+  --token-soft-accent: #60c1e5;
+  --token-on-soft-accent: #001f29;
+
+  /* Aqua & Ice Containers */
+  --token-mint-surface: #a0e0ef;
+  --token-on-mint-surface: #001f29;
+  --token-ice-surface: #dff4ff;
+  --token-on-ice-surface: #003545;
+
+  /* Surfaces & Typography */
+  --token-surface: #fafdff;
+  --token-on-surface: #181c22;
+  --token-on-surface-muted: #44474e;
+  --token-on-surface-subtle: #5b5e66;
+  --token-surface-card: #ffffff;
+  --token-on-surface-card: #181c22;
+  --token-surface-subtle: #eef0fa;
+
+  /* Outlines / Borders */
+  --token-outline: #60c1e5;
+  --token-outline-subtle: #e0e2ec;
+
+  /* Semantic Statuses */
+  --token-success-container: #d1edd3;
+  --token-on-success-container: #092010;
+  --token-error: #ba1a1a;
+  --token-on-error: #ffffff;
+  --token-error-container: #ffdad6;
+  --token-on-error-container: #410002;
+  --token-warning-container: #fef3c7;
+  --token-on-warning-container: #451a03;
+
+  /* Elevation & Motion */
+  --token-shadow-card: 0 2px 10px rgba(27, 54, 93, 0.05);
+  --token-shadow-elevated: 0 8px 24px rgba(27, 54, 93, 0.12);
+}
+
+@theme inline {
+  /* Semantic Color Utilities */
+  --color-primary: var(--token-primary);
+  --color-on-primary: var(--token-on-primary);
+  --color-primary-hover: var(--token-primary-hover);
+  --color-primary-deep: var(--token-primary-deep);
+  --color-secondary: var(--token-secondary);
+  --color-on-secondary: var(--token-on-secondary);
+  --color-soft-accent: var(--token-soft-accent);
+  --color-on-soft-accent: var(--token-on-soft-accent);
+  --color-mint-surface: var(--token-mint-surface);
+  --color-on-mint-surface: var(--token-on-mint-surface);
+  --color-ice-surface: var(--token-ice-surface);
+  --color-on-ice-surface: var(--token-on-ice-surface);
+  --color-surface: var(--token-surface);
+  --color-on-surface: var(--token-on-surface);
+  --color-on-surface-muted: var(--token-on-surface-muted);
+  --color-on-surface-subtle: var(--token-on-surface-subtle);
+  --color-surface-card: var(--token-surface-card);
+  --color-on-surface-card: var(--token-on-surface-card);
+  --color-surface-subtle: var(--token-surface-subtle);
+  --color-outline: var(--token-outline);
+  --color-outline-subtle: var(--token-outline-subtle);
+  --color-border: var(--token-outline-subtle);
+  --color-muted: var(--token-on-surface-muted);
+  --color-success: var(--token-on-success-container);
+  --color-success-container: var(--token-success-container);
+  --color-on-success-container: var(--token-on-success-container);
+  --color-danger: var(--token-error);
+  --color-error: var(--token-error);
+  --color-on-error: var(--token-on-error);
+  --color-error-container: var(--token-error-container);
+  --color-on-error-container: var(--token-on-error-container);
+  --color-warning: var(--token-on-warning-container);
+  --color-warning-container: var(--token-warning-container);
+  --color-on-warning-container: var(--token-on-warning-container);
+
+  /* Typography */
+  --font-display: 'Cairo', system-ui, sans-serif;
+  --font-headline: 'Cairo', system-ui, sans-serif;
+  --font-title: 'Cairo', system-ui, sans-serif;
+  --font-body: 'Tajawal', system-ui, sans-serif;
+  --font-label: 'Cairo', system-ui, sans-serif;
+
+  /* Font Sizes */
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 2.75rem;
+  --text-display-lg-mobile: 1.75rem;
+  --text-display-lg-mobile--line-height: 2.25rem;
+  --text-headline-lg: 1.5rem;
+  --text-headline-lg--line-height: 2rem;
+  --text-headline-md: 1.25rem;
+  --text-headline-md--line-height: 1.75rem;
+  --text-title-lg: 1.125rem;
+  --text-title-lg--line-height: 1.625rem;
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.5rem;
+  --text-title-sm: 0.875rem;
+  --text-title-sm--line-height: 1.25rem;
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.5rem;
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-body-sm: 0.75rem;
+  --text-body-sm--line-height: 1.125rem;
+  --text-label-lg: 0.9375rem;
+  --text-label-lg--line-height: 1.25rem;
+  --text-label-md: 0.8125rem;
+  --text-label-md--line-height: 1.125rem;
+  --text-label-sm: 0.6875rem;
+  --text-label-sm--line-height: 1rem;
+
+  /* Spacing Grid (4px base) */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-base: 16px;
+  --spacing-lg: 20px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
+  --spacing-section: 24px;
+  --spacing-page-x: 16px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-card: var(--token-shadow-card);
+  --shadow-elevated: var(--token-shadow-elevated);
+
+  /* Motion */
+  --transition-duration-state-change: 120ms;
+  --transition-duration-surface-enter: 220ms;
+  --transition-duration-surface-exit: 150ms;
+}

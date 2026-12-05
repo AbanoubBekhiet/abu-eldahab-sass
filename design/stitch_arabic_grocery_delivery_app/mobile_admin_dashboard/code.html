@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة التحكم — طازج للإدارة</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#1B365D',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#143057',
+        'primary-deep': '#001B3D',
+        'secondary': '#005A9C',
+        'on-secondary': '#FFFFFF',
+        'soft-accent': '#60C1E5',
+        'on-soft-accent': '#001F29',
+        'mint-surface': '#A0E0EF',
+        'on-mint-surface': '#001F29',
+        'aqua-surface': '#A0E0EF',
+        'on-aqua-surface': '#001F29',
+        'ice-surface': '#DFF4FF',
+        'on-ice-surface': '#003545',
+        'surface': '#FAFDFF',
+        'on-surface': '#181C22',
+        'on-surface-muted': '#44474E',
+        'on-surface-subtle': '#5B5E66',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#181C22',
+        'surface-subtle': '#EEF0FA',
+        'outline': '#60C1E5',
+        'outline-subtle': '#E0E2EC',
+        'success-container': '#D1EDD3',
+        'on-success-container': '#092010',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '24px',
+        'page-x': '16px',
+      },
+      fontFamily: {
+        'display': ['"Cairo"', 'sans-serif'],
+        'headline': ['"Cairo"', 'sans-serif'],
+        'title': ['"Cairo"', 'sans-serif'],
+        'body': ['"Tajawal"', 'sans-serif'],
+        'label': ['"Cairo"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&amp;family=Tajawal:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-surface flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-outline-subtle px-page-x py-md flex items-center justify-between gap-md">
+      <div class="flex items-center gap-sm">
+        <div class="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">eco</span>
+        </div>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">إدارة طازج</h1>
+          <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">مرحباً، سارة الشافعي</span>
+        </div>
+      </div>
+      <button type="button" aria-label="الإشعارات" class="relative w-10 h-10 rounded-full bg-surface-card border border-outline-subtle text-on-surface flex items-center justify-center">
+        <span class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">notifications</span>
+        <span class="absolute -top-1 -left-1 min-w-5 h-5 px-xs rounded-full bg-mint-surface border border-primary text-on-mint-surface font-label text-label-sm flex items-center justify-center tabular-nums" data-design-text-token="label-sm">4</span>
+      </button>
+    </header>
+
+    <main class="flex flex-col gap-section px-page-x pt-base">
+      <!-- KPI Cards -->
+      <section aria-label="ملخص الأداء" class="grid grid-cols-2 gap-md items-stretch">
+        <article class="h-full bg-surface-card border border-outline-subtle rounded-lg p-base shadow-[0_2px_10px_rgba(31,36,31,0.04)] flex flex-col justify-between gap-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-title text-title-sm text-on-surface-muted" data-design-text-token="title-sm">إجمالي الإيرادات</span>
+            <span class="material-symbols-outlined text-primary" style="font-size: 20px;" aria-hidden="true">payments</span>
+          </div>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">148,650 ج.م</span>
+          <span class="self-start px-sm py-xs rounded-sm bg-mint-surface text-on-mint-surface font-label text-label-sm tabular-nums" data-design-text-token="label-sm">+14.2%</span>
+        </article>
+
+        <article class="h-full bg-surface-card border border-outline-subtle rounded-lg p-base shadow-[0_2px_10px_rgba(31,36,31,0.04)] flex flex-col justify-between gap-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-title text-title-sm text-on-surface-muted" data-design-text-token="title-sm">الطلبات النشطة</span>
+            <span class="material-symbols-outlined text-primary" style="font-size: 20px;" aria-hidden="true">local_shipping</span>
+          </div>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">38</span>
+          <span class="self-start px-sm py-xs rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">12 قيد التجهيز</span>
+        </article>
+      </section>
+
+      <!-- Recent Activity Feed -->
+      <section aria-label="أحدث الأنشطة" class="bg-surface-card border border-outline-subtle rounded-lg p-base shadow-[0_2px_10px_rgba(31,36,31,0.04)] flex flex-col gap-md">
+        <div class="flex items-center justify-between pb-sm border-b border-outline-subtle">
+          <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">أحدث الأنشطة</h2>
+          <a href="../admin-mobile-orders/AdminMobileOrders.html" class="font-label text-label-md text-primary" data-design-text-token="label-md">عرض الطلبات</a>
+        </div>
+
+        <div class="divide-y divide-outline-subtle">
+          <div class="py-sm flex items-start gap-sm">
+            <span class="w-8 h-8 rounded-full bg-mint-surface text-primary flex items-center justify-center shrink-0 mt-xs">
+              <span class="material-symbols-outlined" style="font-size: 16px;" aria-hidden="true">shopping_bag</span>
+            </span>
+            <div class="flex-1 min-w-0 flex flex-col">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">طلب جديد #TZ-4821 — أحمد المنصوري</span>
+              <span class="font-body text-body-sm text-on-surface-subtle tabular-nums" data-design-text-token="body-sm">315 ج.م • منذ 4 دقائق</span>
+            </div>
+          </div>
+
+          <div class="py-sm flex items-start gap-sm">
+            <span class="w-8 h-8 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center shrink-0 mt-xs">
+              <span class="material-symbols-outlined" style="font-size: 16px;" aria-hidden="true">warning</span>
+            </span>
+            <div class="flex-1 min-w-0 flex flex-col">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">مخزون منخفض: أفوكادو هاس</span>
+              <span class="font-body text-body-sm text-on-surface-subtle tabular-nums" data-design-text-token="body-sm">المتبقي 6 عبوات • منذ 19 دقيقة</span>
+            </div>
+          </div>
+
+          <div class="py-sm flex items-start gap-sm">
+            <span class="w-8 h-8 rounded-full bg-mint-surface text-primary flex items-center justify-center shrink-0 mt-xs">
+              <span class="material-symbols-outlined" style="font-size: 16px;" aria-hidden="true">check_circle</span>
+            </span>
+            <div class="flex-1 min-w-0 flex flex-col">
+              <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">تم تسليم الطلب #TZ-4819</span>
+              <span class="font-body text-body-sm text-on-surface-subtle tabular-nums" data-design-text-token="body-sm">ندى عبد الرحمن • منذ 32 دقيقة</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Persistent RTL Mobile Admin Bottom Navigation -->
+    <nav aria-label="تنقل الإدارة" class="fixed bottom-0 inset-x-0 z-30 max-w-[390px] mx-auto bg-surface-card border-t border-outline-subtle shadow-[0_-4px_16px_rgba(31,36,31,0.05)]">
+      <div class="grid grid-cols-5 items-center py-sm px-xs">
+        <a href="../admin-mobile-overview/AdminMobileOverview.html" aria-current="page" class="flex flex-col items-center gap-xs py-xs text-primary">
+          <span class="material-symbols-outlined" style="font-size: 24px; font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">dashboard</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">الرئيسية</span>
+        </a>
+        <a href="../admin-mobile-orders/AdminMobileOrders.html" class="flex flex-col items-center gap-xs py-xs text-on-surface-subtle hover:text-primary">
+          <span class="material-symbols-outlined" style="font-size: 24px;" aria-hidden="true">receipt_long</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">الطلبات</span>
+        </a>
+        <a href="../admin-mobile-products/AdminMobileProducts.html" class="flex flex-col items-center gap-xs py-xs text-on-surface-subtle hover:text-primary">
+          <span class="material-symbols-outlined" style="font-size: 24px;" aria-hidden="true">inventory_2</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">المنتجات</span>
+        </a>
+        <a href="../admin-mobile-categories/AdminMobileCategories.html" class="flex flex-col items-center gap-xs py-xs text-on-surface-subtle hover:text-primary">
+          <span class="material-symbols-outlined" style="font-size: 24px;" aria-hidden="true">category</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">الأقسام</span>
+        </a>
+        <a href="../admin-mobile-customers/AdminMobileCustomers.html" class="flex flex-col items-center gap-xs py-xs text-on-surface-subtle hover:text-primary">
+          <span class="material-symbols-outlined" style="font-size: 24px;" aria-hidden="true">group</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">العملاء</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+
+</body></html>

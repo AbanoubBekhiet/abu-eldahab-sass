@@ -1,0 +1,318 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>المشرف العام: إدارة التجار — طازج</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#1B365D',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#143057',
+        'primary-deep': '#001B3D',
+        'secondary': '#005A9C',
+        'on-secondary': '#FFFFFF',
+        'soft-accent': '#60C1E5',
+        'on-soft-accent': '#001F29',
+        'mint-surface': '#A0E0EF',
+        'on-mint-surface': '#001F29',
+        'aqua-surface': '#A0E0EF',
+        'on-aqua-surface': '#001F29',
+        'ice-surface': '#DFF4FF',
+        'on-ice-surface': '#003545',
+        'surface': '#FAFDFF',
+        'on-surface': '#181C22',
+        'on-surface-muted': '#44474E',
+        'on-surface-subtle': '#5B5E66',
+        'surface-card': '#FFFFFF',
+        'on-surface-card': '#181C22',
+        'surface-subtle': '#EEF0FA',
+        'outline': '#60C1E5',
+        'outline-subtle': '#E0E2EC',
+        'success-container': '#D1EDD3',
+        'on-success-container': '#092010',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#451A03',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'base': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '24px',
+        'page-x': '16px',
+      },
+      fontFamily: {
+        'display': ['"Cairo"', 'sans-serif'],
+        'headline': ['"Cairo"', 'sans-serif'],
+        'title': ['"Cairo"', 'sans-serif'],
+        'body': ['"Tajawal"', 'sans-serif'],
+        'label': ['"Cairo"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&amp;family=Tajawal:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body">
+  <div class="min-h-[1024px] flex bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent RTL Super Admin Sidebar -->
+    <aside class="w-64 shrink-0 bg-surface-card border-l border-outline-subtle min-h-[1024px] flex flex-col justify-between p-base" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <!-- Brand Mark -->
+        <div class="flex items-center gap-md px-sm pt-xs">
+          <div class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined" style="font-size: 22px;" aria-hidden="true">hub</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">طازج</span>
+            <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">لوحة المشرف العام</span>
+          </div>
+        </div>
+
+        <!-- Sidebar Navigation -->
+        <nav aria-label="قائمة المشرف العام" class="flex flex-col gap-xs">
+          <a href="../super-admin-overview/SuperAdminOverview.html" class="flex items-center gap-md px-md py-md rounded-md text-on-surface-muted hover:bg-surface hover:text-primary font-label text-label-lg">
+            <span class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">analytics</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">التحليلات العامة</span>
+          </a>
+          <a href="../super-admin-vendors/SuperAdminVendors.html" aria-current="page" class="flex items-center gap-md px-md py-md rounded-md bg-ice-surface border border-outline text-primary-deep font-label text-label-lg">
+            <span class="material-symbols-outlined" style="font-size: 20px; font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">storefront</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">إدارة التجار</span>
+          </a>
+          <a href="../vendor-products/VendorProducts.html" class="flex items-center gap-md px-md py-md rounded-md text-on-surface-muted hover:bg-surface hover:text-primary font-label text-label-lg">
+            <span class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">swap_horiz</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">بوابة التاجر</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Super Admin Footer -->
+      <div class="pt-base border-t border-outline-subtle flex items-center gap-md px-sm">
+        <div class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-title-sm shrink-0">م</div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">مروان عبد الله</span>
+          <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">مشرف المنصة</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Header -->
+      <header class="bg-surface-card border-b border-outline-subtle px-xl py-base flex items-center justify-between gap-lg">
+        <div class="flex flex-col gap-xs">
+          <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">إدارة التجار والمتاجر</h1>
+          <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">اعتماد المتاجر الجديدة، متابعة العمولات، ومراقبة الأداء</span>
+        </div>
+        <div class="flex items-center gap-md">
+          <div class="relative flex items-center w-72">
+            <span aria-hidden="true" class="material-symbols-outlined text-on-surface-subtle absolute right-3 pointer-events-none" style="font-size: 20px;">search</span>
+            <input type="search" aria-label="بحث عن متجر" placeholder="ابحث باسم المتجر أو رقم الهاتف..." class="w-full bg-surface border border-outline-subtle rounded-md pr-10 pl-base py-sm font-body text-body-md text-on-surface placeholder:text-on-surface-subtle focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+          </div>
+          <button type="button" class="inline-flex items-center gap-sm bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg px-lg py-sm rounded-md">
+            <span class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">add_business</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">إضافة تاجر</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="p-xl flex flex-col gap-xl">
+        <!-- Status Filter Strip -->
+        <section aria-label="تصفية المتاجر" class="flex flex-wrap items-center justify-between gap-md">
+          <div class="flex items-center gap-sm">
+            <button type="button" class="px-md py-sm rounded-full bg-primary text-on-primary font-label text-label-md" data-design-text-token="label-md">الكل (32)</button>
+            <button type="button" class="px-md py-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface-muted hover:border-primary font-label text-label-md" data-design-text-token="label-md">نشط (24)</button>
+            <button type="button" class="px-md py-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface-muted hover:border-primary font-label text-label-md" data-design-text-token="label-md">قيد المراجعة (4)</button>
+            <button type="button" class="px-md py-sm rounded-full bg-surface-card border border-outline-subtle text-on-surface-muted hover:border-primary font-label text-label-md" data-design-text-token="label-md">موقوف (4)</button>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">ترتيب حسب:</span>
+            <select aria-label="ترتيب المتاجر" class="bg-surface-card border border-outline-subtle rounded-md px-md py-sm font-body text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+              <option>الأعلى مبيعاً</option>
+              <option>الأحدث انضماماً</option>
+              <option>عدد الطلبات النشطة</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Vendors Data Grid -->
+        <section aria-label="جدول المتاجر" class="bg-surface-card border border-outline-subtle rounded-lg shadow-[0_2px_10px_rgba(27,54,93,0.05)] overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-surface border-b border-outline-subtle text-on-surface-muted">
+                <th class="px-md py-md font-label text-label-md" data-design-text-token="label-md">المتجر</th>
+                <th class="px-md py-md font-label text-label-md" data-design-text-token="label-md">التواصل</th>
+                <th class="px-md py-md font-label text-label-md" data-design-text-token="label-md">الطلبات</th>
+                <th class="px-md py-md font-label text-label-md" data-design-text-token="label-md">المبيعات</th>
+                <th class="px-md py-md font-label text-label-md" data-design-text-token="label-md">الحالة</th>
+                <th class="px-md py-md font-label text-label-md" data-design-text-token="label-md">الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-subtle">
+              <tr>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-md">
+                    <span class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center font-headline text-title-md shrink-0">خ</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">سوبر ماركت الخير الطازج</span>
+                      <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">سموحة • 318 منتج</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-md py-md font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">01004829130</td>
+                <td class="px-md py-md font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">42</td>
+                <td class="px-md py-md font-title text-title-sm text-primary tabular-nums" data-design-text-token="title-sm">486,400 ج.م</td>
+                <td class="px-md py-md">
+                  <span class="inline-flex px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">نشط</span>
+                </td>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-sm">
+                    <button type="button" aria-label="عرض المتجر" class="w-8 h-8 rounded-md bg-ice-surface text-primary flex items-center justify-center hover:bg-mint-surface">
+                      <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">visibility</span>
+                    </button>
+                    <button type="button" aria-label="إيقاف مؤقت" class="w-8 h-8 rounded-md bg-surface border border-outline-subtle text-on-surface-muted flex items-center justify-center hover:bg-error-container hover:text-on-error-container">
+                      <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">block</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-md">
+                    <span class="w-10 h-10 rounded-md bg-secondary text-on-secondary flex items-center justify-center font-headline text-title-md shrink-0">ن</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">أسواق النيل المركزية</span>
+                      <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">المعادي • 540 منتج</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-md py-md font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">01129384756</td>
+                <td class="px-md py-md font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">61</td>
+                <td class="px-md py-md font-title text-title-sm text-primary tabular-nums" data-design-text-token="title-sm">612,900 ج.م</td>
+                <td class="px-md py-md">
+                  <span class="inline-flex px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">نشط</span>
+                </td>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-sm">
+                    <button type="button" aria-label="عرض المتجر" class="w-8 h-8 rounded-md bg-ice-surface text-primary flex items-center justify-center hover:bg-mint-surface">
+                      <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">visibility</span>
+                    </button>
+                    <button type="button" aria-label="إيقاف مؤقت" class="w-8 h-8 rounded-md bg-surface border border-outline-subtle text-on-surface-muted flex items-center justify-center hover:bg-error-container hover:text-on-error-container">
+                      <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">block</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-md">
+                    <span class="w-10 h-10 rounded-md bg-mint-surface text-on-mint-surface flex items-center justify-center font-headline text-title-md shrink-0">د</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">مزارع الدلتا العضوية</span>
+                      <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">الشيخ زايد • 86 منتج</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-md py-md font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">01287451209</td>
+                <td class="px-md py-md font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">0</td>
+                <td class="px-md py-md font-title text-title-sm text-on-surface-muted tabular-nums" data-design-text-token="title-sm">0 ج.م</td>
+                <td class="px-md py-md">
+                  <span class="inline-flex px-sm py-xs rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">قيد المراجعة</span>
+                </td>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-sm">
+                    <button type="button" class="px-sm py-xs rounded-md bg-primary text-on-primary font-label text-label-sm" data-design-text-token="label-sm">اعتماد</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-md">
+                    <span class="w-10 h-10 rounded-md bg-surface-subtle text-on-surface-muted flex items-center justify-center font-headline text-title-md shrink-0">س</span>
+                    <div class="flex flex-col">
+                      <span class="font-title text-title-sm text-on-surface" data-design-text-token="title-sm">سلة الساحل للبقالة</span>
+                      <span class="font-body text-body-sm text-on-surface-subtle" data-design-text-token="body-sm">لوران • 142 منتج</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-md py-md font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">01554321987</td>
+                <td class="px-md py-md font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">0</td>
+                <td class="px-md py-md font-title text-title-sm text-on-surface-muted tabular-nums" data-design-text-token="title-sm">64,120 ج.م</td>
+                <td class="px-md py-md">
+                  <span class="inline-flex px-sm py-xs rounded-sm bg-error-container text-on-error-container font-label text-label-sm" data-design-text-token="label-sm">موقوف</span>
+                </td>
+                <td class="px-md py-md">
+                  <div class="flex items-center gap-sm">
+                    <button type="button" aria-label="عرض المتجر" class="w-8 h-8 rounded-md bg-ice-surface text-primary flex items-center justify-center hover:bg-mint-surface">
+                      <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">visibility</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
