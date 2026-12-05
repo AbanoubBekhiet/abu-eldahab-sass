@@ -1,0 +1,8 @@
+# Ignore everything in the repository root by default
+/*
+
+# Allow only the core project folders (and this ignore file)
+!.gitignore
+!/backend/
+!/dashboard/
+!/mobile/
