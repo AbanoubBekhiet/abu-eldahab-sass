@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Product;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -36,9 +37,9 @@ class ProductResource extends JsonResource
             'is_featured' => $this->is_featured,
             'images' => $mediaItems->map(fn (Media $media): array => [
                 'id' => $media->id,
-                'url' => $media->getUrl(),
-                'thumb_url' => $media->hasGeneratedConversion('thumb') ? $media->getUrl('thumb') : $media->getUrl(),
-                'medium_url' => $media->hasGeneratedConversion('medium') ? $media->getUrl('medium') : $media->getUrl(),
+                'url' => MediaUrl::fromMedia($media, $request),
+                'thumb_url' => MediaUrl::fromMedia($media, $request, 'thumb'),
+                'medium_url' => MediaUrl::fromMedia($media, $request, 'medium'),
             ])->values(),
             'variants' => ProductVariantResource::collection($this->whenLoaded('variants')),
             'created_at' => $this->created_at?->toIso8601String(),

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Category;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,8 +24,8 @@ class CategoryResource extends JsonResource
             'name_en' => $this->name_en,
             'slug' => $this->slug,
             'description' => $this->description,
-            'image_url' => $image?->getUrl(),
-            'image_thumb_url' => $image?->hasGeneratedConversion('thumb') ? $image->getUrl('thumb') : $image?->getUrl(),
+            'image_url' => MediaUrl::fromMedia($image, $request),
+            'image_thumb_url' => MediaUrl::fromMedia($image, $request, 'thumb'),
             'sort_order' => $this->sort_order,
             'is_active' => $this->is_active,
             'products_count' => $this->whenCounted('products', fn (): int => (int) $this->products_count),

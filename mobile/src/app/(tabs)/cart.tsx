@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { Link, useRouter } from 'expo-router';
 import {
   Clock,
@@ -22,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { checkoutOrder, fetchAddresses } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
+import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { ConfirmDialog, EmptyState } from '@/components/ui/StateViews';
@@ -226,15 +226,10 @@ export default function CartCheckoutScreen() {
                   </View>
 
                   <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-md bg-surface-subtle">
-                    {item.image_url ? (
-                      <Image
-                        source={{ uri: item.image_url }}
-                        contentFit="cover"
-                        className="h-full w-full"
-                      />
-                    ) : (
-                      <ShoppingBag size={22} color={palette.onSurfaceSubtle} />
-                    )}
+                    <AppImage
+                      uri={item.image_url}
+                      fallback={<ShoppingBag size={22} color={palette.onSurfaceSubtle} />}
+                    />
                   </View>
                 </View>
               ))}

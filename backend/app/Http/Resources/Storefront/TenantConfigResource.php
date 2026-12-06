@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Storefront;
 
 use App\Models\Tenant;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,9 +24,9 @@ class TenantConfigResource extends JsonResource
             'app_name' => $this->app_name,
             'app_name_en' => $this->app_name_en,
             'status' => $this->status->value,
-            'logo_url' => $logo?->getUrl(),
-            'logo_thumb_url' => $logo?->hasGeneratedConversion('thumb') ? $logo->getUrl('thumb') : $logo?->getUrl(),
-            'app_icon_url' => $logo?->hasGeneratedConversion('app_icon') ? $logo->getUrl('app_icon') : $logo?->getUrl(),
+            'logo_url' => MediaUrl::fromMedia($logo, $request),
+            'logo_thumb_url' => MediaUrl::fromMedia($logo, $request, 'thumb'),
+            'app_icon_url' => MediaUrl::fromMedia($logo, $request, 'app_icon'),
             'colors' => [
                 'primary' => $this->primary_color,
                 'secondary' => $this->secondary_color,

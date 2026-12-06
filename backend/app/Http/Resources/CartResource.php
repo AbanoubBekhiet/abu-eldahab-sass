@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,7 +30,7 @@ class CartResource extends JsonResource
                 'phone' => $this->user->phone,
                 'email' => $this->user->email,
             ] : null),
-            'items' => $this->whenLoaded('items', fn () => $this->items->map(function (CartItem $item): array {
+            'items' => $this->whenLoaded('items', fn () => $this->items->map(function (CartItem $item) use ($request): array {
                 $media = $item->product?->getFirstMedia('images');
 
                 return [
@@ -38,7 +39,7 @@ class CartResource extends JsonResource
                     'product_variant_id' => $item->product_variant_id,
                     'name' => $item->product->name ?? '',
                     'variant_label' => $item->variant?->label,
-                    'image_url' => $media?->hasGeneratedConversion('thumb') ? $media->getUrl('thumb') : $media?->getUrl(),
+                    'image_url' => MediaUrl::fromMedia($media, $request, 'thumb'),
                     'unit_price' => (float) $item->unit_price_snapshot,
                     'quantity' => $item->quantity,
                     'line_total' => round((float) $item->unit_price_snapshot * $item->quantity, 2),

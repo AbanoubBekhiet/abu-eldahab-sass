@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Heart, ShoppingBag } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -13,6 +12,7 @@ import {
 } from '@/api/storefrontApi';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
+import { AppImage } from '@/components/ui/AppImage';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { ErrorState, SkeletonBox } from '@/components/ui/StateViews';
@@ -186,12 +186,11 @@ export default function ProductDetailScreen() {
                       <View
                         key={img.id}
                         style={{ width: galleryWidth }}
-                        className="aspect-square bg-surface-subtle"
+                        className="aspect-square items-center justify-center overflow-hidden bg-surface-subtle"
                       >
-                        <Image
-                          source={{ uri: img.url || img.medium_url }}
-                          contentFit="cover"
-                          className="h-full w-full"
+                        <AppImage
+                          uri={img.url || img.medium_url}
+                          fallback={<ShoppingBag size={52} color={palette.onSurfaceSubtle} strokeWidth={1.5} />}
                         />
                       </View>
                     ))}

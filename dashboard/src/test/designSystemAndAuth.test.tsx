@@ -99,14 +99,111 @@ describe('LoginPage & AppShell Role Navigation', () => {
     vi.restoreAllMocks();
   });
 
-  it('validates login inputs in Arabic before submitting', async () => {
+  it('lets user choose between customer and admin, and validates admin login inputs', async () => {
     const user = userEvent.setup();
     renderWithProviders(<LoginPage />);
 
+    expect(screen.getByRole('button', { name: /أنا عميل/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /أنا إدارة/ }));
     await user.click(screen.getByRole('button', { name: 'دخول' }));
 
     expect(await screen.findByText('يرجى إدخال بريد إلكتروني صحيح')).toBeInTheDocument();
     expect(screen.getByText('كلمة المرور يجب أن تكون 6 أحرف على الأقل')).toBeInTheDocument();
+  });
+
+  it('shows registered apps with logos and names for customers, then completes customer registration', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/public/stores')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 2,
+                  uuid: 'u-1',
+                  slug: 'alkhair-market',
+                  app_name: 'سوبر ماركت الخير الطازج',
+                  app_name_en: 'Al-Khair Market',
+                  status: 'active',
+                  logo_url: 'https://cdn.example.com/logo.png',
+                  logo_thumb_url: 'https://cdn.example.com/logo-thumb.png',
+                  app_icon_url: null,
+                  colors: { primary: '#1B365D', secondary: '#005A9C', accent: '#60C1E5' },
+                  contact: {
+                    phone: null,
+                    whatsapp: null,
+                    email: null,
+                    address: null,
+                    delivery_area: null,
+                    social_links: {},
+                  },
+                  description: null,
+                  currency: 'EGP',
+                  delivery_fee: 20,
+                  free_delivery_threshold: null,
+                  opening_time: null,
+                  closing_time: null,
+                  onboarded_at: '2026-12-05T00:00:00Z',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+
+      if (url.includes('/storefront/auth/register') && init?.method === 'POST') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: {
+                user: {
+                  id: 50,
+                  tenant_id: 2,
+                  name: 'أحمد حسن',
+                  email: null,
+                  phone: '+201024589120',
+                  role: 'customer',
+                  roles: ['customer'],
+                  permissions: [],
+                  status: 'active',
+                  locale: 'ar',
+                  tenant: null,
+                },
+                token: 'tok-123',
+              },
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+      }
+
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    });
+
+    vi.stubGlobal('fetch', fetchSpy);
+
+    renderWithProviders(<LoginPage />);
+
+    await user.click(screen.getByRole('button', { name: /أنا عميل/ }));
+    const storeBtn = await screen.findByRole('button', { name: /سوبر ماركت الخير الطازج/ });
+    expect(screen.getByAltText('سوبر ماركت الخير الطازج')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/logo-thumb.png',
+    );
+
+    await user.click(storeBtn);
+    expect(screen.getByLabelText('الاسم الكامل')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('الاسم الكامل'), 'أحمد حسن');
+    await user.type(screen.getByLabelText('رقم الهاتف'), '+201024589120');
+    await user.type(screen.getByLabelText('كلمة المرور'), 'password123');
+    await user.type(screen.getByLabelText('تأكيد كلمة المرور'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'تسجيل حساب العميل' }));
+
+    expect(await screen.findByText('تم تسجيل حسابك بنجاح')).toBeInTheDocument();
   });
 
   it('renders impersonation banner and merchant links when impersonating', async () => {

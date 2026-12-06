@@ -33,6 +33,10 @@ vi.mock('react-native-mmkv', () => ({
   },
 }));
 
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { hostUri: undefined } },
+}));
+
 vi.mock('expo-secure-store', () => ({
   getItemAsync: async () => null,
   setItemAsync: async () => undefined,

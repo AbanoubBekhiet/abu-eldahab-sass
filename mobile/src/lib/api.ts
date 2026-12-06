@@ -1,10 +1,55 @@
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { getSecureToken } from '@/lib/secureToken';
 import { useSessionStore } from '@/stores/sessionStore';
 
+function extractMetroHost(): string | null {
+  const extraConstants = Constants as unknown as {
+    expoConfig?: { hostUri?: string };
+    manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } };
+    manifest?: { debuggerHost?: string };
+  };
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    extraConstants.manifest2?.extra?.expoGo?.debuggerHost ??
+    extraConstants.manifest?.debuggerHost;
+
+  if (typeof hostUri !== 'string' || !hostUri.trim() || hostUri.includes('exp.direct')) {
+    return null;
+  }
+
+  const host = hostUri.split(':')[0]?.trim();
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    return null;
+  }
+  return host;
+}
+
+function isPlaceholderEnvUrl(url: string): boolean {
+  const upper = url.toUpperCase();
+  return (
+    upper.includes('YOUR_LOCAL_IP') ||
+    upper.includes('YOUR_HOST') ||
+    upper.includes('X.X') ||
+    url.includes('<')
+  );
+}
+
 function resolveDefaultBaseUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL?.trim();
-  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+  if (fromEnv && !isPlaceholderEnvUrl(fromEnv)) {
+    return fromEnv.replace(/\/+$/, '');
+  }
+
+  const metroHost = extractMetroHost();
+  if (metroHost) {
+    return `http://${metroHost}:8000/api/v1`;
+  }
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
+    return `http://${window.location.hostname}:8000/api/v1`;
+  }
+
   if (Platform.OS === 'android') {
     return 'http://10.0.2.2:8000/api/v1';
   }
@@ -12,6 +57,31 @@ function resolveDefaultBaseUrl(): string {
 }
 
 export const API_BASE_URL = resolveDefaultBaseUrl();
+
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1$/, '');
+
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url || !url.trim()) return null;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/')) {
+    return `${API_ORIGIN}${encodeURI(trimmed)}`;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const originParsed = new URL(API_ORIGIN);
+    if (
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+      originParsed.hostname !== 'localhost' &&
+      originParsed.hostname !== '127.0.0.1'
+    ) {
+      return `${API_ORIGIN}${encodeURI(decodeURI(parsed.pathname))}${parsed.search}`;
+    }
+    return `${parsed.origin}${encodeURI(decodeURI(parsed.pathname))}${parsed.search}`;
+  } catch {
+    return encodeURI(trimmed);
+  }
+}
 
 export class ApiError extends Error {
   status: number;

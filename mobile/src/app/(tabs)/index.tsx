@@ -1,6 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Bell, LayoutGrid, MapPin, Search, Store, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -18,6 +17,7 @@ import {
   fetchNotifications,
   fetchProducts,
 } from '@/api/storefrontApi';
+import { AppImage } from '@/components/ui/AppImage';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '@/components/ui/StateViews';
 import { useCartActions } from '@/hooks/useCartActions';
@@ -151,18 +151,13 @@ export default function HomeScreen() {
       <View className="border-b border-outline-subtle bg-surface-card px-4 pb-3 pt-2">
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1 flex-row items-center gap-2.5">
-            {tenantConfig?.logo_thumb_url || tenantConfig?.logo_url ? (
-              <Image
-                source={{ uri: tenantConfig.logo_thumb_url ?? tenantConfig.logo_url ?? undefined }}
-                contentFit="cover"
-                className="h-11 w-11 rounded-xl border border-outline-subtle bg-ice-surface"
-                accessibilityLabel={tenantConfig.app_name}
+            <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-primary">
+              <AppImage
+                uri={tenantConfig?.logo_thumb_url ?? tenantConfig?.logo_url}
+                accessibilityLabel={tenantConfig?.app_name ?? 'شعار المتجر'}
+                fallback={<Store size={20} color={palette.onPrimary} />}
               />
-            ) : (
-              <View className="h-11 w-11 items-center justify-center rounded-xl bg-primary">
-                <Store size={20} color={palette.onPrimary} />
-              </View>
-            )}
+            </View>
             <View className="flex-1">
               <Text className="font-headline text-base text-on-surface text-right" numberOfLines={1}>
                 {tenantConfig?.app_name ?? 'المتجر'}
@@ -294,15 +289,10 @@ export default function HomeScreen() {
                         className="w-[82px] items-center gap-1.5"
                       >
                         <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-outline-subtle bg-ice-surface">
-                          {item.image_thumb_url || item.image_url ? (
-                            <Image
-                              source={{ uri: item.image_thumb_url ?? item.image_url ?? undefined }}
-                              contentFit="cover"
-                              className="h-full w-full"
-                            />
-                          ) : (
-                            <LayoutGrid size={22} color={palette.primary} />
-                          )}
+                          <AppImage
+                            uri={item.image_thumb_url ?? item.image_url}
+                            fallback={<LayoutGrid size={22} color={palette.primary} />}
+                          />
                         </View>
                         <Text
                           className="font-title text-xs text-on-surface text-center"

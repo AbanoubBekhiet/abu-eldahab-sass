@@ -1,6 +1,6 @@
-import { Image } from 'expo-image';
 import { Plus, ShoppingBag } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
+import { AppImage } from '@/components/ui/AppImage';
 import { formatCurrency } from '@/lib/format';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 import type { ProductItem } from '@/types/storefront';
@@ -21,7 +21,7 @@ export function ProductCard({
   adding = false,
 }: ProductCardProps) {
   const palette = useBrandTheme();
-  const primaryImage = product.images[0]?.medium_url ?? product.images[0]?.url ?? null;
+  const primaryImage = product.images[0]?.medium_url ?? product.images[0]?.url;
   const isOutOfStock = product.status === 'out_of_stock' || product.stock_quantity <= 0;
   const hasDiscount =
     product.compare_at_price !== null && product.compare_at_price > product.price;
@@ -34,17 +34,11 @@ export function ProductCard({
       className="flex-1 overflow-hidden rounded-lg border border-outline-subtle bg-surface-card p-2.5"
     >
       <View className="relative aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-surface-subtle">
-        {primaryImage ? (
-          <Image
-            source={{ uri: primaryImage }}
-            contentFit="cover"
-            transition={150}
-            className="h-full w-full"
-            accessibilityLabel={product.name}
-          />
-        ) : (
-          <ShoppingBag size={32} color={palette.onSurfaceSubtle} strokeWidth={1.6} />
-        )}
+        <AppImage
+          uri={primaryImage}
+          accessibilityLabel={product.name}
+          fallback={<ShoppingBag size={32} color={palette.onSurfaceSubtle} strokeWidth={1.6} />}
+        />
 
         {hasDiscount ? (
           <View className="absolute right-1.5 top-1.5 rounded-full bg-error px-2 py-0.5">

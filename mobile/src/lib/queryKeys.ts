@@ -1,4 +1,5 @@
 export const queryKeys = {
+  publicStores: ['public', 'stores'] as const,
   config: (tenantSlug: string | null) => ['storefront', 'config', tenantSlug] as const,
   categories: (tenantSlug: string | null) => ['storefront', 'categories', tenantSlug] as const,
   products: (tenantSlug: string | null, params?: Record<string, unknown>) =>

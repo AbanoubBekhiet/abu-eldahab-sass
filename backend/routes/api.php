@@ -106,6 +106,9 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
         });
     });
 
+    // Public directory of active, onboarded stores (for store selector & customer onboarding)
+    Route::get('public/stores', [StorefrontConfigController::class, 'stores']);
+
     // Customer Mobile Storefront Routes (resolved by X-Tenant-ID or X-Tenant-Slug)
     Route::prefix('storefront')->middleware(['tenant.storefront'])->group(function (): void {
         Route::get('config', [StorefrontConfigController::class, 'show']);

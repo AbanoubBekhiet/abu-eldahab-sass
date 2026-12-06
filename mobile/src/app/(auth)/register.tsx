@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from 'expo-router';
-import { Lock, Mail, Phone, User } from 'lucide-react-native';
+import { Lock, Mail, Phone, Store, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchCart, registerCustomer, syncCart } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
+import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
@@ -104,6 +105,29 @@ export default function CustomerRegisterScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View className="mx-auto w-full max-w-[420px] gap-4 rounded-xl border border-outline-subtle bg-surface-card p-5">
+            {tenantConfig ? (
+              <View className="flex-row items-center justify-between gap-3 rounded-lg border border-outline bg-ice-surface p-3">
+                <Pressable
+                  onPress={() => router.replace('/(auth)/store-entry')}
+                  accessibilityRole="button"
+                  className="min-h-[44px] justify-center px-2"
+                >
+                  <Text className="font-label text-xs text-primary">تغيير التطبيق</Text>
+                </Pressable>
+                <View className="flex-1 flex-row items-center justify-end gap-2.5">
+                  <Text className="font-headline text-sm text-on-ice-surface text-right" numberOfLines={1}>
+                    {tenantConfig.app_name}
+                  </Text>
+                  <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-primary">
+                    <AppImage
+                      uri={tenantConfig.logo_thumb_url ?? tenantConfig.logo_url}
+                      fallback={<Store size={18} color={palette.onPrimary} />}
+                    />
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
             <Controller
               control={control}
               name="name"
@@ -210,6 +234,13 @@ export default function CustomerRegisterScreen() {
               </Link>
               <Text className="font-body text-sm text-on-surface-muted">لديك حساب بالفعل؟</Text>
             </View>
+
+            <AppButton
+              label="تصفح المتجر أولاً كزائر"
+              variant="ghost"
+              size="sm"
+              onPress={() => router.replace('/(tabs)')}
+            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

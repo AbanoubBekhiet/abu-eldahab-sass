@@ -1,6 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LayoutGrid } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchCategories, fetchProducts } from '@/api/storefrontApi';
+import { AppImage } from '@/components/ui/AppImage';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '@/components/ui/StateViews';
 import { useCartActions } from '@/hooks/useCartActions';
@@ -155,15 +155,10 @@ export default function CategoriesScreen() {
                   ].join(' ')}
                 >
                   <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-ice-surface">
-                    {cat.image_thumb_url || cat.image_url ? (
-                      <Image
-                        source={{ uri: cat.image_thumb_url ?? cat.image_url ?? undefined }}
-                        contentFit="cover"
-                        className="h-full w-full"
-                      />
-                    ) : (
-                      <LayoutGrid size={18} color={palette.primary} />
-                    )}
+                    <AppImage
+                      uri={cat.image_thumb_url ?? cat.image_url}
+                      fallback={<LayoutGrid size={18} color={palette.primary} />}
+                    />
                   </View>
                   <Text
                     className={[

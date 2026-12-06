@@ -15,6 +15,13 @@ import type {
   TenantConfig,
 } from '@/types/storefront';
 
+export async function fetchPublicStores(): Promise<TenantConfig[]> {
+  const res = await apiRequest<ApiResponse<TenantConfig[]>>('/public/stores', {
+    skipAuth: true,
+  });
+  return res.data;
+}
+
 export async function fetchStorefrontConfig(tenantSlug?: string): Promise<TenantConfig> {
   const res = await apiRequest<ApiResponse<TenantConfig>>('/storefront/config', {
     tenantSlug,
