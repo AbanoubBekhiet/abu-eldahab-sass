@@ -75,6 +75,198 @@ export interface StoreNotification {
   created_at: string;
 }
 
+export interface CategoryItem {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  name_en: string | null;
+  slug: string;
+  description: string | null;
+  image_url: string | null;
+  image_thumb_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  products_count?: number;
+  children?: CategoryItem[];
+  created_at: string | null;
+}
+
+export interface ProductImage {
+  id: number;
+  url: string;
+  thumb_url: string;
+  medium_url: string;
+}
+
+export interface ProductVariantItem {
+  id?: number;
+  label: string;
+  label_en: string | null;
+  sku: string | null;
+  price: number;
+  compare_at_price: number | null;
+  stock_quantity: number;
+  is_default: boolean;
+  sort_order?: number;
+  is_active: boolean;
+}
+
+export interface ProductItem {
+  id: number;
+  category_id: number;
+  category_name?: string | null;
+  name: string;
+  name_en: string | null;
+  slug: string;
+  sku: string | null;
+  barcode: string | null;
+  description: string | null;
+  price: number;
+  compare_at_price: number | null;
+  stock_quantity: number;
+  low_stock_threshold: number;
+  unit_label: string;
+  status: ProductStatus;
+  is_featured: boolean;
+  images: ProductImage[];
+  variants?: ProductVariantItem[];
+  created_at: string | null;
+}
+
+export interface ProductInventorySummary {
+  total: number;
+  in_stock: number;
+  low_stock: number;
+  out_of_stock: number;
+}
+
+export interface OrderItemSummary {
+  id: number;
+  product_id: number | null;
+  product_variant_id: number | null;
+  name: string;
+  variant_label: string | null;
+  sku: string | null;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface OrderStatusHistoryEntry {
+  id: number;
+  from_status: OrderStatus | null;
+  to_status: OrderStatus;
+  note: string | null;
+  changed_by_name: string | null;
+  created_at: string;
+}
+
+export interface OrderSummary {
+  id: number;
+  tenant_id: number;
+  tenant_name?: string | null;
+  order_number: string;
+  status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  delivery_slot: DeliverySlot;
+  scheduled_at: string | null;
+  subtotal: number;
+  delivery_fee: number;
+  discount_amount: number;
+  total: number;
+  customer_id: number | null;
+  customer_name: string;
+  customer_phone: string;
+  shipping_address: {
+    label?: string;
+    city?: string;
+    area?: string;
+    street?: string;
+    building?: string;
+    notes?: string;
+  } | null;
+  notes: string | null;
+  cancellation_reason: string | null;
+  placed_at: string;
+  delivered_at: string | null;
+  cancelled_at: string | null;
+  items_count?: number;
+  items?: OrderItemSummary[];
+  status_history?: OrderStatusHistoryEntry[];
+}
+
+export interface CustomerAddress {
+  id: number;
+  label: string;
+  city: string;
+  area: string;
+  street: string;
+  building: string | null;
+  notes: string | null;
+  is_default: boolean;
+}
+
+export interface CustomerItem {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  status: UserStatus;
+  locale: 'ar' | 'en';
+  orders_count: number;
+  total_spent: number;
+  default_area?: string | null;
+  created_at: string | null;
+}
+
+export interface CustomerDetail {
+  customer: CustomerItem;
+  addresses: CustomerAddress[];
+  orders: OrderSummary[];
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: UserStatus;
+  created_at: string | null;
+}
+
+export interface MerchantOverviewData {
+  kpis: {
+    total_revenue: number;
+    active_orders_count: number;
+    pending_orders_count: number;
+    total_products_count: number;
+    low_stock_count: number;
+    total_categories_count: number;
+    total_customers_count: number;
+    active_carts_count: number;
+  };
+  weekly_revenue: Array<{
+    date: string;
+    label: string;
+    revenue: number;
+    orders_count: number;
+  }>;
+  category_breakdown: Array<{
+    category_id: number;
+    name: string;
+    total_sales: number;
+    percentage: number;
+  }>;
+  recent_orders: OrderSummary[];
+  top_products: Array<{
+    product_id: number;
+    name: string;
+    total_qty: number | string;
+    total_revenue: number | string;
+  }>;
+}
+
 export interface PaginationMeta {
   current_page: number;
   last_page: number;
@@ -85,4 +277,110 @@ export interface PaginationMeta {
 export interface ApiResponse<T, M = PaginationMeta> {
   data: T;
   meta?: M;
+}
+
+export interface ActiveCartItemEntry {
+  id: number;
+  product_id: number;
+  product_variant_id: number | null;
+  name: string;
+  variant_label: string | null;
+  image_url: string | null;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface ActiveCart {
+  id: number;
+  tenant_id: number;
+  tenant_name?: string | null;
+  status: string;
+  items_count: number;
+  subtotal: number;
+  last_activity_at: string | null;
+  customer: {
+    id: number;
+    name: string;
+    phone: string | null;
+    email: string | null;
+  } | null;
+  items?: ActiveCartItemEntry[];
+}
+
+export interface TenantSummary {
+  id: number;
+  uuid: string;
+  slug: string;
+  app_name: string;
+  app_name_en: string | null;
+  status: TenantStatus;
+  logo_url: string | null;
+  logo_thumb_url: string | null;
+  colors: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  address: string | null;
+  delivery_area: string | null;
+  social_links: SocialLinks;
+  products_count: number;
+  orders_count: number;
+  total_sales: number;
+  onboarded_at: string | null;
+  suspended_at: string | null;
+  suspension_reason: string | null;
+  created_at: string | null;
+}
+
+export interface TenantDetail {
+  tenant: TenantSummary;
+  staff: StaffMember[];
+}
+
+export interface AuditLogItem {
+  id: number;
+  action: string;
+  actor: { id: number; name: string; email: string | null } | null;
+  impersonator: { id: number; name: string; email: string | null } | null;
+  tenant: { id: number; app_name: string; slug: string } | null;
+  auditable_type: string | null;
+  auditable_id: number | null;
+  ip_address: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AdminOverviewData {
+  kpis: {
+    total_revenue: number;
+    active_orders_count: number;
+    active_carts_count: number;
+    total_customers_count: number;
+    tenants_total: number;
+    tenants_active: number;
+    tenants_pending: number;
+    tenants_suspended: number;
+  };
+  weekly_series: Array<{
+    date: string;
+    label: string;
+    revenue: number;
+    orders_count: number;
+  }>;
+  top_tenants: TenantSummary[];
+  recent_activity: AuditLogItem[];
+}
+
+export interface PlatformSettingsMap {
+  platform_name: string;
+  support_email: string;
+  support_phone: string | null;
+  default_currency: string;
+  maintenance_mode: boolean;
+  [key: string]: string | number | boolean | null | undefined;
 }

@@ -45,6 +45,17 @@
   /* Elevation & Motion */
   --token-shadow-card: 0 2px 10px rgba(27, 54, 93, 0.05);
   --token-shadow-elevated: 0 8px 24px rgba(27, 54, 93, 0.12);
+
+  /* Stitch Spacing Scale (kept outside @theme --spacing-* to avoid overriding Tailwind v4 max-w-* container sizes) */
+  --token-space-xs: 4px;
+  --token-space-sm: 8px;
+  --token-space-md: 12px;
+  --token-space-base: 16px;
+  --token-space-lg: 20px;
+  --token-space-xl: 24px;
+  --token-space-2xl: 32px;
+  --token-space-section: 24px;
+  --token-space-page-x: 16px;
 }
 
 @theme inline {
@@ -118,17 +129,6 @@
   --text-label-md--line-height: 1.125rem;
   --text-label-sm: 0.6875rem;
   --text-label-sm--line-height: 1rem;
-
-  /* Spacing Grid (4px base) */
-  --spacing-xs: 4px;
-  --spacing-sm: 8px;
-  --spacing-md: 12px;
-  --spacing-base: 16px;
-  --spacing-lg: 20px;
-  --spacing-xl: 24px;
-  --spacing-2xl: 32px;
-  --spacing-section: 24px;
-  --spacing-page-x: 16px;
 
   /* Radii */
   --radius-sm: 8px;
