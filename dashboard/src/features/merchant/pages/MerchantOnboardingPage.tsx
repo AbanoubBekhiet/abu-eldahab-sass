@@ -40,7 +40,6 @@ export function MerchantOnboardingPage() {
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
       app_name: tenant?.app_name ?? '',
-      app_name_en: tenant?.app_name_en ?? '',
       primary_color: tenant?.colors.primary ?? '#1B365D',
       secondary_color: tenant?.colors.secondary ?? '#005A9C',
       accent_color: tenant?.colors.accent ?? '#60C1E5',
@@ -52,8 +51,6 @@ export function MerchantOnboardingPage() {
         facebook: tenant?.contact.social_links?.facebook ?? '',
         instagram: tenant?.contact.social_links?.instagram ?? '',
         tiktok: tenant?.contact.social_links?.tiktok ?? '',
-        x: tenant?.contact.social_links?.x ?? '',
-        website: tenant?.contact.social_links?.website ?? '',
       },
     },
   });
@@ -62,7 +59,6 @@ export function MerchantOnboardingPage() {
     if (!tenant) return;
     reset({
       app_name: tenant.app_name ?? '',
-      app_name_en: tenant.app_name_en ?? '',
       primary_color: tenant.colors.primary ?? '#1B365D',
       secondary_color: tenant.colors.secondary ?? '#005A9C',
       accent_color: tenant.colors.accent ?? '#60C1E5',
@@ -74,8 +70,6 @@ export function MerchantOnboardingPage() {
         facebook: tenant.contact.social_links?.facebook ?? '',
         instagram: tenant.contact.social_links?.instagram ?? '',
         tiktok: tenant.contact.social_links?.tiktok ?? '',
-        x: tenant.contact.social_links?.x ?? '',
-        website: tenant.contact.social_links?.website ?? '',
       },
     });
     if (!logoFile) {
@@ -115,7 +109,6 @@ export function MerchantOnboardingPage() {
   };
 
   const appName = watch('app_name');
-  const appNameEn = watch('app_name_en');
   const phone = watch('phone');
   const whatsapp = watch('whatsapp');
   const primaryColor = watch('primary_color');
@@ -165,22 +158,12 @@ export function MerchantOnboardingPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label="اسم التطبيق / المتجر (بالعربية)"
-                placeholder="مثال: سوبر ماركت الخير"
-                error={errors.app_name?.message}
-                {...register('app_name')}
-              />
-              <Input
-                label="الاسم بالإنجليزية (اختياري)"
-                dir="ltr"
-                className="text-start"
-                placeholder="Al-Khair Market"
-                error={errors.app_name_en?.message}
-                {...register('app_name_en')}
-              />
-            </div>
+            <Input
+              label="اسم التطبيق / المتجر"
+              placeholder="مثال: سوبر ماركت الخير"
+              error={errors.app_name?.message}
+              {...register('app_name')}
+            />
 
             <BrandColorsSection
               register={register}
@@ -243,7 +226,6 @@ export function MerchantOnboardingPage() {
           <div className="lg:col-span-4 lg:sticky lg:top-24">
             <MobileBrandPreview
               appName={appName}
-              appNameEn={appNameEn ?? ''}
               phone={phone}
               whatsapp={whatsapp ?? ''}
               primaryColor={primaryColor}

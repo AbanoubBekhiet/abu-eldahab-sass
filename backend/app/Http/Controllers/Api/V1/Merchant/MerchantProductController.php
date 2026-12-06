@@ -34,11 +34,7 @@ class MerchantProductController extends Controller
             ->when($stockFilter === 'low', fn ($q) => $q->where('stock_quantity', '>', 0)->whereColumn('stock_quantity', '<=', 'low_stock_threshold'))
             ->when($stockFilter === 'out', fn ($q) => $q->where('stock_quantity', '<=', 0))
             ->when($search !== '', function ($q) use ($search): void {
-                $q->where(function ($sub) use ($search): void {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('name_en', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%");
-                });
+                $q->where('name', 'like', "%{$search}%");
             })
             ->latest()
             ->paginate($request->integer('per_page', 15));
@@ -75,10 +71,8 @@ class MerchantProductController extends Controller
             $product = Product::query()->create([
                 'category_id' => $validated['category_id'],
                 'name' => $validated['name'],
-                'name_en' => $validated['name_en'] ?? null,
+                'name_en' => null,
                 'slug' => $slug,
-                'sku' => $validated['sku'] ?? null,
-                'barcode' => $validated['barcode'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'price' => $validated['price'],
                 'compare_at_price' => $validated['compare_at_price'] ?? null,
@@ -91,9 +85,13 @@ class MerchantProductController extends Controller
 
             $this->syncVariants($product, $validated['variants'] ?? []);
 
-            if ($request->hasFile('images')) {
-                foreach ($request->file('images') as $image) {
-                    $product->addMedia($image)->toMediaCollection('images');
+            if ($request->hasFile('image')) {
+                $product->addMediaFromRequest('image')->toMediaCollection('images');
+            } elseif ($request->hasFile('images')) {
+                $files = $request->file('images');
+                $firstImage = is_array($files) ? ($files[0] ?? null) : $files;
+                if ($firstImage !== null) {
+                    $product->addMedia($firstImage)->toMediaCollection('images');
                 }
             }
 
@@ -149,12 +147,19 @@ class MerchantProductController extends Controller
         Gate::authorize('update', $product);
 
         $request->validate([
-            'images' => ['required', 'array', 'min:1', 'max:8'],
+            'image' => ['required_without:images', 'nullable', 'image', 'mimes:jpeg,png,webp', 'max:5120'],
+            'images' => ['required_without:image', 'nullable', 'array', 'min:1', 'max:1'],
             'images.*' => ['image', 'mimes:jpeg,png,webp', 'max:5120'],
         ]);
 
-        foreach ($request->file('images') as $image) {
-            $product->addMedia($image)->toMediaCollection('images');
+        if ($request->hasFile('image')) {
+            $product->addMediaFromRequest('image')->toMediaCollection('images');
+        } elseif ($request->hasFile('images')) {
+            $files = $request->file('images');
+            $firstImage = is_array($files) ? ($files[0] ?? null) : $files;
+            if ($firstImage !== null) {
+                $product->addMedia($firstImage)->toMediaCollection('images');
+            }
         }
 
         return response()->json([
@@ -183,8 +188,7 @@ class MerchantProductController extends Controller
             $payload = [
                 'product_id' => $product->id,
                 'label' => $variantData['label'],
-                'label_en' => $variantData['label_en'] ?? null,
-                'sku' => $variantData['sku'] ?? null,
+                'label_en' => null,
                 'price' => $variantData['price'],
                 'compare_at_price' => $variantData['compare_at_price'] ?? null,
                 'stock_quantity' => $variantData['stock_quantity'],

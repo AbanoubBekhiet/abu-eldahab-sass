@@ -16,9 +16,8 @@ class StorefrontCatalogController extends Controller
     public function categories(): JsonResponse
     {
         $categories = Category::query()
-            ->with(['media', 'children' => fn ($q) => $q->where('is_active', true)->with('media')])
-            ->withCount(['products' => fn ($q) => $q->where('status', ProductStatus::Active)])
-            ->whereNull('parent_id')
+            ->with(['media'])
+            ->withCount(['products' => fn ($q) => $q->whereIn('status', [ProductStatus::Active, ProductStatus::OutOfStock])])
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get();
@@ -37,16 +36,12 @@ class StorefrontCatalogController extends Controller
 
         $query = Product::query()
             ->with(['category', 'variants' => fn ($q) => $q->where('is_active', true), 'media'])
-            ->where('status', ProductStatus::Active)
-            ->when($categoryId > 0, function ($q) use ($categoryId): void {
-                $childIds = Category::query()->where('parent_id', $categoryId)->pluck('id');
-                $q->whereIn('category_id', $childIds->push($categoryId)->all());
-            })
+            ->whereIn('status', [ProductStatus::Active, ProductStatus::OutOfStock])
+            ->when($categoryId > 0, fn ($q) => $q->where('category_id', $categoryId))
             ->when($featured, fn ($q) => $q->where('is_featured', true))
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('name_en', 'like', "%{$search}%")
                         ->orWhere('description', 'like', "%{$search}%");
                 });
             });

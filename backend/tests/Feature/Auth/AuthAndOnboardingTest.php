@@ -2,6 +2,7 @@
 
 use App\Enums\TenantStatus;
 use App\Enums\UserRole;
+use App\Models\StoreNotification;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -99,20 +100,74 @@ it('creates merchant via super admin, enforces onboarding, and activates storefr
         ->assertOk();
 });
 
-it('allows the same phone number to register as independent customers in two different tenants', function (): void {
+it('requires delivery address and map location on customer registration and isolates tenants', function (): void {
     Tenant::factory()->create(['slug' => 'store-one']);
     Tenant::factory()->create(['slug' => 'store-two']);
+
+    $this->postJson('/api/v1/storefront/auth/register', [
+        'name' => 'أحمد علي',
+        'phone' => '+201099887766',
+        'password' => 'secret123',
+        'password_confirmation' => 'secret123',
+    ], ['X-Tenant-Slug' => 'store-one'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['area', 'street', 'latitude', 'longitude']);
 
     $payload = [
         'name' => 'أحمد علي',
         'phone' => '+201099887766',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
+        'area' => 'سموحة',
+        'street' => '14 شارع فوزي معاذ',
+        'latitude' => 31.2156,
+        'longitude' => 29.9553,
     ];
 
-    $this->postJson('/api/v1/storefront/auth/register', $payload, ['X-Tenant-Slug' => 'store-one'])
+    $res1 = $this->postJson('/api/v1/storefront/auth/register', $payload, ['X-Tenant-Slug' => 'store-one'])
         ->assertCreated();
 
-    $this->postJson('/api/v1/storefront/auth/register', $payload, ['X-Tenant-Slug' => 'store-two'])
+    $merchantNotification = StoreNotification::withoutGlobalScopes()
+        ->where('tenant_id', $res1->json('data.user.tenant_id'))
+        ->whereNull('user_id')
+        ->where('type', 'customer_registered')
+        ->first();
+
+    expect($merchantNotification)->not->toBeNull()
+        ->and($merchantNotification?->title)->toBe('تسجيل عميل جديد');
+
+    $this->withToken($res1->json('data.token'))
+        ->getJson('/api/v1/storefront/addresses', ['X-Tenant-Slug' => 'store-one'])
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.area', 'سموحة')
+        ->assertJsonPath('data.0.is_default', true);
+
+    // Enforces single address per customer when calling POST /addresses
+    $this->withToken($res1->json('data.token'))
+        ->postJson('/api/v1/storefront/addresses', [
+            'label' => 'العمل',
+            'area' => 'رشدي',
+            'street' => 'شارع أبو قير',
+        ], ['X-Tenant-Slug' => 'store-one'])
+        ->assertOk();
+
+    $this->withToken($res1->json('data.token'))
+        ->getJson('/api/v1/storefront/addresses', ['X-Tenant-Slug' => 'store-one'])
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.area', 'رشدي');
+
+    // Enforces unique phone across all users
+    auth()->forgetGuards();
+    $this->withHeaders(['Authorization' => '', 'X-Tenant-Slug' => 'store-two'])
+        ->postJson('/api/v1/storefront/auth/register', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['phone']);
+
+    // Different phone registers cleanly on second store
+    $payload['phone'] = '+201088776655';
+    $this->withHeaders(['Authorization' => '', 'X-Tenant-Slug' => 'store-two'])
+        ->postJson('/api/v1/storefront/auth/register', $payload)
         ->assertCreated();
 });

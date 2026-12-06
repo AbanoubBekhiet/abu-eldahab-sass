@@ -17,8 +17,6 @@ class ProductVariantResource extends JsonResource
         return [
             'id' => $this->id,
             'label' => $this->label,
-            'label_en' => $this->label_en,
-            'sku' => $this->sku,
             'price' => (float) $this->price,
             'compare_at_price' => $this->compare_at_price !== null ? (float) $this->compare_at_price : null,
             'stock_quantity' => $this->stock_quantity,

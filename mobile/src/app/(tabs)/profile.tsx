@@ -23,6 +23,7 @@ import { ConfirmDialog } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { profileSchema, type ProfileValues } from '@/schemas/storefrontSchemas';
+import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
@@ -92,6 +93,8 @@ export default function ProfileScreen() {
       // Ignore network errors on logout and clear local session
     } finally {
       await clearAuth();
+      useCartStore.getState().clearAll();
+      queryClient.removeQueries({ queryKey: ['cart'] });
       queryClient.removeQueries({ queryKey: queryKeys.profile(tenantSlug) });
       queryClient.removeQueries({ queryKey: queryKeys.orders(tenantSlug) });
       queryClient.removeQueries({ queryKey: queryKeys.addresses(tenantSlug) });
@@ -104,8 +107,8 @@ export default function ProfileScreen() {
 
   const menuRows = [
     {
-      title: 'العناوين المحفوظة',
-      subtitle: 'إضافة وتعديل عناوين التوصيل',
+      title: 'عنوان التوصيل',
+      subtitle: 'عرض وتعديل عنوان التوصيل',
       Icon: MapPin,
       onPress: () => router.push('/addresses'),
     },

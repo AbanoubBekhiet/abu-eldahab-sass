@@ -58,7 +58,7 @@ class CheckoutOrderAction
 
                 if ($product === null || $product->status !== ProductStatus::Active) {
                     throw ValidationException::withMessages([
-                        'cart' => ['One or more products in your cart are no longer available.'],
+                        'cart' => ['عذراً، أحد المنتجات في سلتك لم يعد متوفراً حالياً.'],
                     ]);
                 }
 
@@ -72,7 +72,7 @@ class CheckoutOrderAction
 
                     if ($variant === null || ! $variant->is_active) {
                         throw ValidationException::withMessages([
-                            'cart' => ["Selected variant for [{$product->name}] is no longer available."],
+                            'cart' => ["الخيار المحدد للمنتج [{$product->name}] لم يعد متوفراً."],
                         ]);
                     }
                 }
@@ -80,7 +80,7 @@ class CheckoutOrderAction
                 $availableStock = $variant !== null ? $variant->stock_quantity : $product->stock_quantity;
                 if ($availableStock < $cartItem->quantity) {
                     throw ValidationException::withMessages([
-                        'stock' => ["Insufficient stock for [{$product->name}]. Available: {$availableStock}."],
+                        'stock' => ["الكمية المطلوبة من [{$product->name}] غير متوفرة حالياً (المتاح: {$availableStock})."],
                     ]);
                 }
 
@@ -88,9 +88,12 @@ class CheckoutOrderAction
                 $lineTotal = round($unitPrice * $cartItem->quantity, 2);
                 $subtotal += $lineTotal;
 
-                // Decrement stock
+                // Decrement stock inside locked transaction
                 if ($variant !== null) {
                     $variant->decrement('stock_quantity', $cartItem->quantity);
+                    if (! $product->variants()->where('is_active', true)->where('stock_quantity', '>', 0)->exists()) {
+                        $product->update(['status' => ProductStatus::OutOfStock]);
+                    }
                 } else {
                     $product->decrement('stock_quantity', $cartItem->quantity);
                     if ($product->stock_quantity - $cartItem->quantity <= 0) {
@@ -116,7 +119,6 @@ class CheckoutOrderAction
             }
 
             $total = round($subtotal + $deliveryFee, 2);
-            $paymentMethod = PaymentMethod::from((string) $payload['payment_method']);
             $deliverySlot = DeliverySlot::from((string) $payload['delivery_slot']);
 
             $orderCount = Order::query()->count() + 1;
@@ -126,8 +128,8 @@ class CheckoutOrderAction
                 'user_id' => $customer->id,
                 'order_number' => $orderNumber,
                 'status' => OrderStatus::Pending,
-                'payment_method' => $paymentMethod,
-                'payment_status' => $paymentMethod === PaymentMethod::Cod ? PaymentStatus::Unpaid : PaymentStatus::Paid,
+                'payment_method' => PaymentMethod::Cod,
+                'payment_status' => PaymentStatus::Unpaid,
                 'delivery_slot' => $deliverySlot,
                 'scheduled_at' => $payload['scheduled_at'] ?? null,
                 'subtotal' => round($subtotal, 2),
@@ -189,9 +191,6 @@ class CheckoutOrderAction
                 'city' => $address->city,
                 'area' => $address->area,
                 'street' => $address->street,
-                'building' => $address->building,
-                'floor' => $address->floor,
-                'apartment' => $address->apartment,
                 'landmark' => $address->landmark,
                 'delivery_notes' => $address->delivery_notes,
             ];

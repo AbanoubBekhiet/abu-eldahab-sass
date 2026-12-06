@@ -1,4 +1,3 @@
-import { FlashList } from '@shopify/flash-list';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Bell, LayoutGrid, MapPin, Search, Store, X } from 'lucide-react-native';
@@ -20,7 +19,6 @@ import {
 import { AppImage } from '@/components/ui/AppImage';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '@/components/ui/StateViews';
-import { useCartActions } from '@/hooks/useCartActions';
 import { useSessionSync } from '@/hooks/useSessionSync';
 import { formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
@@ -36,7 +34,6 @@ export default function HomeScreen() {
   const token = useSessionStore((s) => s.token);
   const [searchText, setSearchText] = useState('');
   const { configQuery } = useSessionSync();
-  const { addItemToCart, busyKey } = useCartActions();
 
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories(tenantSlug),
@@ -97,23 +94,6 @@ export default function HomeScreen() {
     ]);
   };
 
-  const handleQuickAdd = (product: ProductItem) => {
-    const defaultVariant =
-      product.variants?.find((v) => v.is_default && v.is_active) ??
-      product.variants?.find((v) => v.is_active) ??
-      null;
-    const price = defaultVariant ? Number(defaultVariant.price) : Number(product.price);
-    void addItemToCart({
-      product_id: product.id,
-      product_variant_id: defaultVariant?.id ?? null,
-      name: product.name,
-      variant_label: defaultVariant?.label ?? null,
-      image_url: product.images[0]?.thumb_url ?? product.images[0]?.url ?? null,
-      unit_price: price,
-      quantity: 1,
-    });
-  };
-
   const isLoadingHome =
     categoriesQuery.isLoading || featuredQuery.isLoading || latestQuery.isLoading;
   const hasHomeError =
@@ -134,8 +114,6 @@ export default function HomeScreen() {
                 product={product}
                 currency={currency}
                 onPress={() => router.push(`/product/${product.id}`)}
-                onQuickAdd={() => handleQuickAdd(product)}
-                adding={busyKey?.startsWith(`${product.id}:`) ?? false}
               />
             ))}
             {pair.length === 1 ? <View className="flex-1" /> : null}
@@ -269,41 +247,43 @@ export default function HomeScreen() {
                   <Text className="font-headline text-base text-on-surface">الأقسام</Text>
                 </View>
 
-                <View className="h-[104px]">
-                  <FlashList
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    data={topCategories}
-                    keyExtractor={(item) => String(item.id)}
-                    ItemSeparatorComponent={() => <View className="w-2.5" />}
-                    renderItem={({ item }) => (
-                      <Pressable
-                        onPress={() =>
-                          router.push({
-                            pathname: '/(tabs)/categories',
-                            params: { categoryId: String(item.id) },
-                          })
-                        }
-                        accessibilityRole="button"
-                        accessibilityLabel={item.name}
-                        className="w-[82px] items-center gap-1.5"
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  bounces={false}
+                  alwaysBounceHorizontal={false}
+                  overScrollMode="never"
+                  contentContainerStyle={{ gap: 10, paddingHorizontal: 2 }}
+                >
+                  {topCategories.map((item) => (
+                    <Pressable
+                      key={item.id}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/(tabs)/categories',
+                          params: { categoryId: String(item.id) },
+                        })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={item.name}
+                      className="w-[82px] items-center gap-1.5"
+                    >
+                      <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-outline-subtle bg-ice-surface">
+                        <AppImage
+                          uri={item.image_thumb_url ?? item.image_url}
+                          fallbackToStoreLogo
+                          fallback={<LayoutGrid size={22} color={palette.primary} />}
+                        />
+                      </View>
+                      <Text
+                        className="font-title text-xs text-on-surface text-center"
+                        numberOfLines={1}
                       >
-                        <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-outline-subtle bg-ice-surface">
-                          <AppImage
-                            uri={item.image_thumb_url ?? item.image_url}
-                            fallback={<LayoutGrid size={22} color={palette.primary} />}
-                          />
-                        </View>
-                        <Text
-                          className="font-title text-xs text-on-surface text-center"
-                          numberOfLines={1}
-                        >
-                          {item.name}
-                        </Text>
-                      </Pressable>
-                    )}
-                  />
-                </View>
+                        {item.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             ) : null}
 

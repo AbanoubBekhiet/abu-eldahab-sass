@@ -15,6 +15,7 @@ export interface SelectProps {
   ariaLabel?: string;
   disabled?: boolean;
   className?: string;
+  triggerClassName?: string;
 }
 
 export function Select({
@@ -26,6 +27,7 @@ export function Select({
   ariaLabel,
   disabled,
   className = '',
+  triggerClassName = '',
 }: SelectProps) {
   return (
     <div className={`flex flex-col gap-1.5 min-w-0 ${className}`}>
@@ -38,7 +40,7 @@ export function Select({
       >
         <SelectPrimitive.Trigger
           aria-label={ariaLabel ?? label ?? placeholder}
-          className="inline-flex items-center justify-between gap-2 w-full bg-surface-card border border-outline-subtle rounded-md px-3.5 py-2.5 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 cursor-pointer"
+          className={`inline-flex items-center justify-between gap-2 w-full bg-surface-card border border-outline-subtle rounded-md px-3.5 py-2.5 font-body text-body-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 cursor-pointer ${triggerClassName}`}
         >
           <SelectPrimitive.Value placeholder={placeholder} />
           <SelectPrimitive.Icon>

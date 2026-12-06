@@ -5,7 +5,6 @@ import { pickContrastText } from '@/lib/theme';
 
 interface MobileBrandPreviewProps {
   appName: string;
-  appNameEn?: string;
   phone?: string;
   whatsapp?: string;
   deliveryArea?: string;
@@ -19,7 +18,6 @@ interface MobileBrandPreviewProps {
 
 export function MobileBrandPreview({
   appName,
-  appNameEn,
   phone,
   whatsapp,
   deliveryArea,
@@ -71,11 +69,6 @@ export function MobileBrandPreview({
             )}
             <div className="flex flex-col min-w-0">
               <span className="font-headline text-title-md truncate">{appName || 'اسم متجرك'}</span>
-              {appNameEn ? (
-                <span className="font-body text-body-sm opacity-85 truncate" dir="ltr">
-                  {appNameEn}
-                </span>
-              ) : null}
               <span className="font-body text-body-sm opacity-90 truncate">
                 {deliveryArea || 'نطاق التوصيل يظهر هنا'}
               </span>
@@ -126,7 +119,15 @@ export function MobileBrandPreview({
 
       {/* Stitch-styled Logo Upload Box */}
       <div className="p-5 rounded-lg border-2 border-dashed border-outline bg-ice-surface flex flex-col items-center text-center gap-2">
-        <CloudUpload className="w-7 h-7 text-primary" aria-hidden="true" />
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={appName || 'شعار التطبيق'}
+            className="w-20 h-20 rounded-xl object-cover bg-surface-card border border-outline-subtle shadow-sm"
+          />
+        ) : (
+          <CloudUpload className="w-7 h-7 text-primary" aria-hidden="true" />
+        )}
         <span className="font-label text-label-md text-on-ice-surface">
           رفع أيقونة وشعار التطبيق
         </span>
@@ -155,7 +156,7 @@ export function MobileBrandPreview({
           className="mt-1"
           onClick={() => fileInputRef.current?.click()}
         >
-          اختيار ملف
+          {logoUrl ? 'تغيير الشعار' : 'اختيار ملف'}
         </Button>
       </div>
     </Card>

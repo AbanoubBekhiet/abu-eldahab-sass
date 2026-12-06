@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, MapPin, Phone, ShieldBan, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
@@ -12,33 +12,23 @@ import {
   Drawer,
   EmptyState,
   ErrorState,
+  InfiniteScrollSentinel,
   Select,
   TableSkeleton,
   type DataTableColumnDef,
 } from '@/components/ui';
 import { useAuthMe } from '@/features/auth/hooks/useAuth';
+import { ORDER_STATUS_BADGE, ORDER_STATUS_CLASSES } from '@/features/shared/orderDisplay';
 import { ApiError } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import { useUiStore } from '@/stores/uiStore';
-import type { CustomerItem, OrderStatus, UserStatus } from '@/types/api';
+import type { CustomerItem, UserStatus } from '@/types/api';
 import {
   fetchCustomerDetailApi,
   fetchCustomersApi,
   updateCustomerStatusApi,
 } from '../api/merchantApi';
-
-const ORDER_STATUS_BADGE: Record<
-  OrderStatus,
-  'warning' | 'primary' | 'success' | 'danger' | 'neutral'
-> = {
-  pending: 'warning',
-  confirmed: 'primary',
-  preparing: 'primary',
-  out_for_delivery: 'primary',
-  delivered: 'success',
-  cancelled: 'danger',
-};
 
 export function MerchantCustomersPage() {
   const { t } = useTranslation();
@@ -47,7 +37,6 @@ export function MerchantCustomersPage() {
   const { data: user } = useAuthMe();
   const currency = user?.tenant?.currency ?? 'ج.م';
 
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
@@ -56,20 +45,30 @@ export function MerchantCustomersPage() {
     nextStatus: UserStatus;
   } | null>(null);
 
-  const queryParams = {
-    page,
-    search: search.trim() || undefined,
-    status: statusFilter !== 'all' ? statusFilter : undefined,
-  };
+  const queryParams = useMemo(
+    () => ({
+      search: search.trim() || undefined,
+      status: statusFilter !== 'all' ? statusFilter : undefined,
+    }),
+    [search, statusFilter],
+  );
 
   const {
     data: customersRes,
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.merchant.customers(queryParams),
-    queryFn: () => fetchCustomersApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchCustomersApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const {
@@ -103,8 +102,11 @@ export function MerchantCustomersPage() {
     },
   });
 
-  const customers = customersRes?.data ?? [];
-  const meta = customersRes?.meta;
+  const customers = useMemo(
+    () => customersRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [customersRes],
+  );
+  const meta = customersRes?.pages[0]?.meta;
 
   const columns: DataTableColumnDef<CustomerItem>[] = [
     {
@@ -216,7 +218,6 @@ export function MerchantCustomersPage() {
       searchValue={search}
       onSearchChange={(val) => {
         setSearch(val);
-        setPage(1);
       }}
       searchPlaceholder="ابحث باسم العميل أو رقم الهاتف..."
     >
@@ -230,7 +231,6 @@ export function MerchantCustomersPage() {
             value={statusFilter}
             onValueChange={(val) => {
               setStatusFilter(val);
-              setPage(1);
             }}
             className="w-44"
             options={[
@@ -251,33 +251,13 @@ export function MerchantCustomersPage() {
           emptySubtitle="سيظهر العملاء هنا بمجرد تسجيلهم في تطبيق المتجر."
         />
 
-        {meta && meta.last_page > 1 ? (
-          <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-            <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-              صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                {t('common.prevPage')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-              >
-                {t('common.nextPage')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <InfiniteScrollSentinel
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
+          totalLoaded={customers.length}
+          totalCount={meta?.total}
+        />
       </Card>
 
       {/* Customer Detail & Orders History Drawer */}
@@ -346,8 +326,7 @@ export function MerchantCustomersPage() {
                           {addr.is_default ? <Badge variant="primary">افتراضي</Badge> : null}
                         </div>
                         <span className="font-body text-body-sm text-on-surface-muted">
-                          {addr.city} — {addr.area}، {addr.street}
-                          {addr.building ? ` (${addr.building})` : ''}
+                          {[addr.city, addr.area, addr.street].filter(Boolean).join('، ')}
                         </span>
                       </div>
                     </div>
@@ -382,7 +361,10 @@ export function MerchantCustomersPage() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant={ORDER_STATUS_BADGE[order.status]}>
+                        <Badge
+                          variant={ORDER_STATUS_BADGE[order.status]}
+                          className={ORDER_STATUS_CLASSES[order.status].badge}
+                        >
                           {t(`orderStatus.${order.status}`)}
                         </Badge>
                         <span className="font-headline text-title-sm text-primary tabular-nums">

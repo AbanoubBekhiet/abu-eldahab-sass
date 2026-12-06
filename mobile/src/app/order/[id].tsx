@@ -4,32 +4,23 @@ import { MapPin, RotateCcw } from 'lucide-react-native';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchOrder, reorderOrder } from '@/api/storefrontApi';
-import { AppBadge, type BadgeTone } from '@/components/ui/AppBadge';
+import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { ErrorState, ListSkeleton } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
+import { ORDER_STATUS_DISPLAY } from '@/lib/orderStatusDisplay';
 import { queryKeys } from '@/lib/queryKeys';
 import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
-import type { OrderStatus } from '@/types/storefront';
-
-const STATUS_BADGE: Record<OrderStatus, { label: string; tone: BadgeTone }> = {
-  pending: { label: 'قيد المراجعة', tone: 'warning' },
-  confirmed: { label: 'تم التأكيد', tone: 'info' },
-  preparing: { label: 'جاري التجهيز', tone: 'mint' },
-  out_for_delivery: { label: 'في الطريق إليك', tone: 'info' },
-  delivered: { label: 'تم التوصيل', tone: 'success' },
-  cancelled: { label: 'ملغي', tone: 'danger' },
-};
 
 const PAYMENT_LABELS = {
   cod: 'الدفع عند الاستلام',
-  card: 'بطاقة بنكية',
-  wallet: 'محفظة إلكترونية',
+  card: 'الدفع عند الاستلام',
+  wallet: 'الدفع عند الاستلام',
 } as const;
 
 export default function OrderDetailScreen() {
@@ -62,7 +53,7 @@ export default function OrderDetailScreen() {
   });
 
   const order = orderQuery.data;
-  const badge = order ? STATUS_BADGE[order.status] : null;
+  const statusDisplay = order ? ORDER_STATUS_DISPLAY[order.status] : null;
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
@@ -93,7 +84,13 @@ export default function OrderDetailScreen() {
           {/* Status & Overview */}
           <View className="gap-3 rounded-xl border border-outline-subtle bg-surface-card p-4">
             <View className="flex-row items-center justify-between">
-              {badge ? <AppBadge label={badge.label} tone={badge.tone} /> : null}
+              {statusDisplay ? (
+                <AppBadge
+                  label={statusDisplay.label}
+                  badgeClassName={statusDisplay.badgeClassName}
+                  textClassName={statusDisplay.textClassName}
+                />
+              ) : null}
               <Text className="font-headline text-base text-on-surface">حالة الطلب</Text>
             </View>
             {order.cancellation_reason ? (
@@ -132,9 +129,6 @@ export default function OrderDetailScreen() {
                 {[
                   order.shipping_address.area,
                   order.shipping_address.street,
-                  order.shipping_address.building
-                    ? `عقار ${order.shipping_address.building}`
-                    : null,
                   order.shipping_address.city,
                 ]
                   .filter(Boolean)
@@ -208,7 +202,7 @@ export default function OrderDetailScreen() {
                   </Text>
                   <View className="items-end">
                     <Text className="font-title text-xs text-on-surface">
-                      {STATUS_BADGE[entry.to_status]?.label ?? entry.to_status}
+                      {ORDER_STATUS_DISPLAY[entry.to_status]?.label ?? entry.to_status}
                     </Text>
                     {entry.note ? (
                       <Text className="font-body text-[11px] text-on-surface-muted">

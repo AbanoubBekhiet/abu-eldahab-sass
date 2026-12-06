@@ -5,6 +5,7 @@ export * from './DataTable';
 export * from './Dialog';
 export * from './Drawer';
 export * from './DropdownMenu';
+export * from './InfiniteScrollSentinel';
 export * from './Input';
 export * from './Select';
 export * from './StateViews';

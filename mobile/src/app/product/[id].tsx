@@ -1,15 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
 import { Heart, ShoppingBag } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  addFavorite,
-  fetchFavorites,
-  fetchProduct,
-  removeFavorite,
-} from '@/api/storefrontApi';
+import { fetchProduct } from '@/api/storefrontApi';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppImage } from '@/components/ui/AppImage';
@@ -17,29 +12,22 @@ import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { useCartActions } from '@/hooks/useCartActions';
-import { extractErrorMessage } from '@/lib/api';
+import { useFavoriteToggle } from '@/hooks/useFavoriteToggle';
 import { formatCurrency } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
-import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 import type { ProductVariantItem } from '@/types/storefront';
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const { width } = useWindowDimensions();
   const palette = useBrandTheme();
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
-  const token = useSessionStore((s) => s.token);
   const currency = useSessionStore((s) => s.tenantConfig?.currency) ?? 'ج.م';
-  const showToast = useToastStore((s) => s.showToast);
   const { addItemToCart } = useCartActions();
 
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [activeSlide, setActiveSlide] = useState(0);
   const [adding, setAdding] = useState(false);
 
   const productQuery = useQuery({
@@ -48,13 +36,8 @@ export default function ProductDetailScreen() {
     enabled: Boolean(tenantSlug && id),
   });
 
-  const favoritesQuery = useQuery({
-    queryKey: queryKeys.favorites(tenantSlug),
-    queryFn: fetchFavorites,
-    enabled: Boolean(tenantSlug && token),
-  });
-
   const product = productQuery.data;
+  const { isFavorite, isPending: isFavPending, toggleFavorite } = useFavoriteToggle(product);
   const activeVariants = useMemo<ProductVariantItem[]>(
     () => (product?.variants ?? []).filter((v) => v.is_active),
     [product?.variants],
@@ -68,38 +51,6 @@ export default function ProductDetailScreen() {
       activeVariants[0]
     );
   }, [activeVariants, selectedVariantId]);
-
-  const isFavorite = useMemo(
-    () => Boolean(favoritesQuery.data?.some((fav) => fav.id === product?.id)),
-    [favoritesQuery.data, product?.id],
-  );
-
-  const toggleFavoriteMutation = useMutation({
-    mutationFn: async () => {
-      if (!product) return;
-      if (isFavorite) {
-        await removeFavorite(product.id);
-      } else {
-        await addFavorite(product.id);
-      }
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.favorites(tenantSlug) });
-      showToast(isFavorite ? 'تمت الإزالة من المفضلة' : 'تمت الإضافة للمفضلة', 'info');
-    },
-    onError: (err) => {
-      showToast(extractErrorMessage(err), 'error');
-    },
-  });
-
-  const handleToggleFavorite = () => {
-    if (!token) {
-      showToast('سجّل دخولك لحفظ المنتجات في المفضلة.', 'warning');
-      router.push('/(auth)/login');
-      return;
-    }
-    toggleFavoriteMutation.mutate();
-  };
 
   const activePrice = selectedVariant
     ? Number(selectedVariant.price)
@@ -130,16 +81,14 @@ export default function ProductDetailScreen() {
     }
   };
 
-  const galleryWidth = Math.min(width, 480) - 32;
-
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
       <ScreenHeader
         title={product?.name ?? 'تفاصيل المنتج'}
         rightAction={
           <Pressable
-            onPress={handleToggleFavorite}
-            disabled={toggleFavoriteMutation.isPending || !product}
+            onPress={toggleFavorite}
+            disabled={isFavPending || !product}
             accessibilityRole="button"
             accessibilityLabel={isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
             className="h-[44px] w-[44px] items-center justify-center rounded-full border border-outline-subtle bg-surface"
@@ -167,53 +116,23 @@ export default function ProductDetailScreen() {
       ) : (
         <>
           <ScrollView contentContainerClassName="gap-4 px-4 py-4 pb-28">
-            {/* Image Gallery */}
-            <View className="overflow-hidden rounded-xl border border-outline-subtle bg-surface-card">
-              {product.images.length > 0 ? (
-                <>
-                  <ScrollView
-                    horizontal
-                    pagingEnabled
-                    showsHorizontalScrollIndicator={false}
-                    onMomentumScrollEnd={(e) => {
-                      const nextIndex = Math.round(
-                        e.nativeEvent.contentOffset.x / Math.max(1, galleryWidth),
-                      );
-                      setActiveSlide(nextIndex);
-                    }}
-                  >
-                    {product.images.map((img) => (
-                      <View
-                        key={img.id}
-                        style={{ width: galleryWidth }}
-                        className="aspect-square items-center justify-center overflow-hidden bg-surface-subtle"
-                      >
-                        <AppImage
-                          uri={img.url || img.medium_url}
-                          fallback={<ShoppingBag size={52} color={palette.onSurfaceSubtle} strokeWidth={1.5} />}
-                        />
-                      </View>
-                    ))}
-                  </ScrollView>
-                  {product.images.length > 1 ? (
-                    <View className="flex-row items-center justify-center gap-1.5 py-2.5">
-                      {product.images.map((img, idx) => (
-                        <View
-                          key={img.id}
-                          className={[
-                            'h-2 rounded-full',
-                            idx === activeSlide ? 'w-5 bg-primary' : 'w-2 bg-outline-subtle',
-                          ].join(' ')}
-                        />
-                      ))}
-                    </View>
-                  ) : null}
-                </>
-              ) : (
-                <View className="aspect-square items-center justify-center bg-surface-subtle">
+            {/* Single Product Image */}
+            <View className="relative aspect-square w-full items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-surface-card">
+              <AppImage
+                uri={product.images[0]?.url || product.images[0]?.medium_url}
+                fallbackToStoreLogo
+                accessibilityLabel={product.name}
+                fallback={
                   <ShoppingBag size={52} color={palette.onSurfaceSubtle} strokeWidth={1.5} />
+                }
+              />
+              {isOutOfStock ? (
+                <View className="absolute inset-0 items-center justify-center bg-black/45">
+                  <View className="rounded-lg bg-danger px-4 py-1.5 shadow-sm">
+                    <Text className="font-headline text-sm text-white">نفدت الكمية</Text>
+                  </View>
                 </View>
-              )}
+              ) : null}
             </View>
 
             {/* Title, Stock Badge & Price */}

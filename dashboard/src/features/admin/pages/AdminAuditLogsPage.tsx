@@ -1,8 +1,15 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
-import { Badge, Button, Card, DataTable, Select, type DataTableColumnDef } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  DataTable,
+  InfiniteScrollSentinel,
+  Select,
+  type DataTableColumnDef,
+} from '@/components/ui';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import type { AuditLogItem } from '@/types/api';
@@ -37,17 +44,15 @@ const ACTION_BADGE_TONE: Record<string, 'primary' | 'warning' | 'danger' | 'succ
 export function AdminAuditLogsPage() {
   const { t } = useTranslation();
 
-  const [page, setPage] = useState(1);
   const [tenantFilter, setTenantFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
 
   const queryParams = useMemo(
     () => ({
-      page,
       tenant_id: tenantFilter !== 'all' ? Number(tenantFilter) : undefined,
       action: actionFilter !== 'all' ? actionFilter : undefined,
     }),
-    [page, tenantFilter, actionFilter],
+    [tenantFilter, actionFilter],
   );
 
   const {
@@ -55,9 +60,17 @@ export function AdminAuditLogsPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.admin.auditLogs(queryParams),
-    queryFn: () => fetchAdminAuditLogsApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchAdminAuditLogsApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const { data: tenantsRes } = useQuery({
@@ -65,8 +78,8 @@ export function AdminAuditLogsPage() {
     queryFn: () => fetchAdminTenantsApi({ per_page: 100 }),
   });
 
-  const logs = logsRes?.data ?? [];
-  const meta = logsRes?.meta;
+  const logs = useMemo(() => logsRes?.pages.flatMap((pageData) => pageData.data) ?? [], [logsRes]);
+  const meta = logsRes?.pages[0]?.meta;
   const tenants = tenantsRes?.data ?? [];
 
   const columns: DataTableColumnDef<AuditLogItem>[] = [
@@ -138,7 +151,6 @@ export function AdminAuditLogsPage() {
               value={tenantFilter}
               onValueChange={(val) => {
                 setTenantFilter(val);
-                setPage(1);
               }}
               className="w-48"
               options={[
@@ -151,7 +163,6 @@ export function AdminAuditLogsPage() {
               value={actionFilter}
               onValueChange={(val) => {
                 setActionFilter(val);
-                setPage(1);
               }}
               className="w-52"
               options={[
@@ -180,33 +191,13 @@ export function AdminAuditLogsPage() {
           emptySubtitle="تُسجّل هنا كل حركات إنشاء وإيقاف وتفعيل المتاجر وجلسات الانتحال."
         />
 
-        {meta && meta.last_page > 1 ? (
-          <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-            <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-              صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                {t('common.prevPage')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-              >
-                {t('common.nextPage')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <InfiniteScrollSentinel
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
+          totalLoaded={logs.length}
+          totalCount={meta?.total}
+        />
       </Card>
     </AppShell>
   );

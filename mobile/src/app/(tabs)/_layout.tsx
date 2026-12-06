@@ -2,6 +2,7 @@ import { Redirect, Tabs, usePathname, useRouter } from 'expo-router';
 import { Home, LayoutGrid, ReceiptText, ShoppingBag, User } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TenantSuspendedView } from '@/components/ui/TenantSuspendedView';
 import { formatNumber } from '@/lib/format';
 import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -86,9 +87,14 @@ function StitchTabBar() {
 
 export default function TabsLayout() {
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
+  const tenantSuspended = useSessionStore((s) => s.tenantSuspended);
 
   if (!tenantSlug) {
     return <Redirect href="/(auth)/store-entry" />;
+  }
+
+  if (tenantSuspended) {
+    return <TenantSuspendedView />;
   }
 
   return (

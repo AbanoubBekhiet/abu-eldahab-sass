@@ -85,12 +85,19 @@ export function resolveMediaUrl(url: string | null | undefined): string | null {
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
   errors?: Record<string, string[]>;
 
-  constructor(status: number, message: string, errors?: Record<string, string[]>) {
+  constructor(
+    status: number,
+    message: string,
+    errors?: Record<string, string[]>,
+    code?: string,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
     this.errors = errors;
   }
 }
@@ -165,13 +172,20 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
+    const code = parsed?.code as string | undefined;
     if (response.status === 401 && activeToken) {
       void useSessionStore.getState().clearAuth();
+    }
+    if (response.status === 403 && code === 'TENANT_SUSPENDED') {
+      useSessionStore.getState().setTenantSuspended({
+        reason: (parsed?.suspension_reason as string | null | undefined) ?? null,
+        tenantName: (parsed?.tenant_name as string | null | undefined) ?? null,
+      });
     }
     const message =
       (parsed?.message as string | undefined) || `فشل الطلب (${response.status})`;
     const errors = parsed?.errors as Record<string, string[]> | undefined;
-    throw new ApiError(response.status, message, errors);
+    throw new ApiError(response.status, message, errors, code);
   }
 
   return (parsed ?? {}) as T;

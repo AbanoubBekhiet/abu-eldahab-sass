@@ -34,15 +34,8 @@ import { computeCartTotals, useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
-import type { PaymentMethod } from '@/types/storefront';
 
 const EMPTY_ITEMS: never[] = [];
-
-const PAYMENT_OPTIONS: { key: PaymentMethod; label: string }[] = [
-  { key: 'cod', label: 'عند الاستلام' },
-  { key: 'card', label: 'بطاقة بنكية' },
-  { key: 'wallet', label: 'محفظة إلكترونية' },
-];
 
 export default function CartCheckoutScreen() {
   const router = useRouter();
@@ -55,9 +48,8 @@ export default function CartCheckoutScreen() {
 
   const items = useCartStore((s) => s.itemsByTenant[tenantSlug] ?? EMPTY_ITEMS);
   const clearLocalCart = useCartStore((s) => s.clearCart);
-  const { setItemQuantity, clearAllItems, busyKey } = useCartActions();
+  const { setItemQuantity, clearAllItems } = useCartActions();
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const [useInlineAddress, setUseInlineAddress] = useState(false);
 
   const currency = tenantConfig?.currency ?? 'ج.م';
   const baseDeliveryFee = Number(tenantConfig?.delivery_fee ?? 0);
@@ -75,6 +67,7 @@ export default function CartCheckoutScreen() {
   });
 
   const savedAddresses = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data]);
+  const primaryAddress = savedAddresses[0] ?? null;
 
   const {
     control,
@@ -87,7 +80,6 @@ export default function CartCheckoutScreen() {
       address_id: null,
       area: '',
       street: '',
-      building: '',
       city: '',
       label: 'المنزل',
       delivery_slot: 'instant',
@@ -99,18 +91,16 @@ export default function CartCheckoutScreen() {
 
   const selectedAddressId = useWatch({ control, name: 'address_id' });
   const deliverySlot = useWatch({ control, name: 'delivery_slot' });
-  const paymentMethod = useWatch({ control, name: 'payment_method' });
 
-  const showInlineAddress = savedAddresses.length === 0 || useInlineAddress;
+  const showInlineAddress = primaryAddress === null;
 
   useEffect(() => {
-    if (savedAddresses.length > 0 && !selectedAddressId && !useInlineAddress) {
-      const def = savedAddresses.find((a) => a.is_default) ?? savedAddresses[0];
-      setValue('address_id', def.id);
-    } else if (savedAddresses.length === 0 && selectedAddressId !== null) {
+    if (primaryAddress && selectedAddressId !== primaryAddress.id) {
+      setValue('address_id', primaryAddress.id);
+    } else if (!primaryAddress && selectedAddressId !== null) {
       setValue('address_id', null);
     }
-  }, [savedAddresses, selectedAddressId, useInlineAddress, setValue]);
+  }, [primaryAddress, selectedAddressId, setValue]);
 
   const checkoutMutation = useMutation({
     mutationFn: async (values: CheckoutValues) => {
@@ -123,12 +113,11 @@ export default function CartCheckoutScreen() {
               city: values.city?.trim() || undefined,
               area: values.area?.trim() ?? '',
               street: values.street?.trim() ?? '',
-              building: values.building?.trim() || undefined,
             },
         delivery_slot: values.delivery_slot,
         scheduled_at:
           values.delivery_slot === 'scheduled' ? values.scheduled_at?.trim() : null,
-        payment_method: values.payment_method,
+        payment_method: 'cod',
         notes: values.notes?.trim() || undefined,
       });
     },
@@ -206,7 +195,6 @@ export default function CartCheckoutScreen() {
                   <QuantityStepper
                     quantity={item.quantity}
                     allowZeroDelete
-                    disabled={busyKey === item.key}
                     onIncrement={() => void setItemQuantity(item, item.quantity + 1)}
                     onDecrement={() => void setItemQuantity(item, item.quantity - 1)}
                   />
@@ -228,6 +216,7 @@ export default function CartCheckoutScreen() {
                   <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-md bg-surface-subtle">
                     <AppImage
                       uri={item.image_url}
+                      fallbackToStoreLogo
                       fallback={<ShoppingBag size={22} color={palette.onSurfaceSubtle} />}
                     />
                   </View>
@@ -262,12 +251,12 @@ export default function CartCheckoutScreen() {
               </View>
             ) : (
               <View className="gap-4 rounded-xl border border-outline-subtle bg-surface-card p-4">
-                {/* Address Picker */}
+                {/* Single Address Display */}
                 <View className="gap-2.5 border-b border-outline-subtle pb-4">
                   <View className="flex-row items-center justify-between">
                     <Link href="/addresses" asChild>
                       <Pressable accessibilityRole="button" className="min-h-[44px] justify-center">
-                        <Text className="font-label text-xs text-primary">إدارة العناوين</Text>
+                        <Text className="font-label text-xs text-primary">تعديل العنوان</Text>
                       </Pressable>
                     </Link>
                     <View className="flex-row items-center gap-1.5">
@@ -276,48 +265,14 @@ export default function CartCheckoutScreen() {
                     </View>
                   </View>
 
-                  {savedAddresses.length > 0 ? (
-                    <View className="gap-2">
-                      {savedAddresses.map((addr) => {
-                        const selected = !showInlineAddress && selectedAddressId === addr.id;
-                        return (
-                          <Pressable
-                            key={addr.id}
-                            onPress={() => {
-                              setUseInlineAddress(false);
-                              setValue('address_id', addr.id);
-                            }}
-                            accessibilityRole="button"
-                            className={[
-                              'min-h-[48px] rounded-md border p-3',
-                              selected
-                                ? 'border-2 border-primary bg-mint-surface'
-                                : 'border-outline-subtle bg-surface',
-                            ].join(' ')}
-                          >
-                            <Text className="font-title text-sm text-on-surface text-right">
-                              {addr.label}
-                            </Text>
-                            <Text className="font-body text-xs text-on-surface-muted text-right">
-                              {addr.area}، {addr.street}
-                              {addr.building ? `، عقار ${addr.building}` : ''}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-
-                      <Pressable
-                        onPress={() => {
-                          setUseInlineAddress((prev) => !prev);
-                          setValue('address_id', useInlineAddress ? savedAddresses[0].id : null);
-                        }}
-                        accessibilityRole="button"
-                        className="min-h-[44px] justify-center"
-                      >
-                        <Text className="font-label text-xs text-primary text-right">
-                          {useInlineAddress ? 'العودة للعناوين المحفوظة' : '+ التوصيل لعنوان آخر'}
-                        </Text>
-                      </Pressable>
+                  {primaryAddress ? (
+                    <View className="min-h-[48px] rounded-md border-2 border-primary bg-mint-surface p-3">
+                      <Text className="font-title text-sm text-on-surface text-right">
+                        {primaryAddress.label}
+                      </Text>
+                      <Text className="font-body text-xs text-on-surface-muted text-right">
+                        {primaryAddress.area}، {primaryAddress.street}
+                      </Text>
                     </View>
                   ) : null}
 
@@ -341,7 +296,7 @@ export default function CartCheckoutScreen() {
                         name="street"
                         render={({ field: { onChange, value } }) => (
                           <AppInput
-                            label="اسم الشارع ورقم العقار"
+                            label="اسم الشارع"
                             placeholder="مثال: 14 شارع فوزي معاذ"
                             value={value ?? ''}
                             onChangeText={onChange}
@@ -431,37 +386,10 @@ export default function CartCheckoutScreen() {
                   ) : null}
                 </View>
 
-                {/* Payment Method */}
-                <View className="gap-2">
-                  <Text className="font-title text-sm text-on-surface text-right">طريقة الدفع</Text>
-                  <View className="flex-row gap-2">
-                    {PAYMENT_OPTIONS.map((option) => {
-                      const active = paymentMethod === option.key;
-                      return (
-                        <Pressable
-                          key={option.key}
-                          onPress={() => setValue('payment_method', option.key)}
-                          accessibilityRole="button"
-                          className={[
-                            'min-h-[46px] flex-1 items-center justify-center rounded-md border px-2',
-                            active
-                              ? 'border-2 border-primary bg-mint-surface'
-                              : 'border-outline-subtle bg-surface',
-                          ].join(' ')}
-                        >
-                          <Text
-                            className={[
-                              'text-center font-label text-xs',
-                              active ? 'text-on-mint-surface' : 'text-on-surface-muted',
-                            ].join(' ')}
-                            numberOfLines={1}
-                          >
-                            {option.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                {/* Payment Method: Cash on Delivery only */}
+                <View className="flex-row items-center justify-between rounded-md border border-primary bg-mint-surface px-3 py-2.5">
+                  <Text className="font-label text-xs text-on-mint-surface">الدفع عند الاستلام</Text>
+                  <Text className="font-title text-xs text-on-surface">طريقة الدفع</Text>
                 </View>
 
                 {/* Optional Notes */}

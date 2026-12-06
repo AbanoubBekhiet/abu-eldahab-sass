@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Package, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
@@ -9,6 +9,7 @@ import {
   Card,
   ConfirmDialog,
   DataTable,
+  InfiniteScrollSentinel,
   Select,
   type DataTableColumnDef,
 } from '@/components/ui';
@@ -35,7 +36,6 @@ export function MerchantProductsPage() {
   const { data: user } = useAuthMe();
   const currency = user?.tenant?.currency ?? 'ج.م';
 
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -46,13 +46,12 @@ export function MerchantProductsPage() {
 
   const queryParams = useMemo(
     () => ({
-      page,
       search: search.trim() || undefined,
       category_id: categoryId !== 'all' ? Number(categoryId) : undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
       stock: stockFilter !== 'all' ? stockFilter : undefined,
     }),
-    [page, search, categoryId, statusFilter, stockFilter],
+    [search, categoryId, statusFilter, stockFilter],
   );
 
   const {
@@ -60,9 +59,17 @@ export function MerchantProductsPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.merchant.products(queryParams),
-    queryFn: () => fetchProductsApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchProductsApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const { data: flatCategories = [] } = useQuery({
@@ -84,8 +91,11 @@ export function MerchantProductsPage() {
     },
   });
 
-  const products = productsRes?.data ?? [];
-  const meta = productsRes?.meta;
+  const products = useMemo(
+    () => productsRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [productsRes],
+  );
+  const meta = productsRes?.pages[0]?.meta;
   const summary = meta?.summary ?? {
     total: 0,
     in_stock: 0,
@@ -136,15 +146,6 @@ export function MerchantProductsPage() {
           </div>
         );
       },
-    },
-    {
-      accessorKey: 'sku',
-      header: 'SKU',
-      cell: ({ row }) => (
-        <span className="font-body text-body-sm text-on-surface-muted tabular-nums" dir="ltr">
-          {row.original.sku || '—'}
-        </span>
-      ),
     },
     {
       accessorKey: 'category_name',
@@ -232,9 +233,8 @@ export function MerchantProductsPage() {
       searchValue={search}
       onSearchChange={(val) => {
         setSearch(val);
-        setPage(1);
       }}
-      searchPlaceholder="ابحث باسم المنتج أو رمز SKU..."
+      searchPlaceholder="ابحث باسم المنتج..."
       headerActions={
         <Button type="button" onClick={openCreate}>
           <Plus className="w-4 h-4" aria-hidden="true" />
@@ -309,7 +309,6 @@ export function MerchantProductsPage() {
                 value={categoryId}
                 onValueChange={(val) => {
                   setCategoryId(val);
-                  setPage(1);
                 }}
                 className="w-44"
                 options={[
@@ -322,7 +321,6 @@ export function MerchantProductsPage() {
                 value={statusFilter}
                 onValueChange={(val) => {
                   setStatusFilter(val);
-                  setPage(1);
                 }}
                 className="w-40"
                 options={[
@@ -338,7 +336,6 @@ export function MerchantProductsPage() {
                 value={stockFilter}
                 onValueChange={(val) => {
                   setStockFilter(val);
-                  setPage(1);
                 }}
                 className="w-40"
                 options={[
@@ -366,33 +363,13 @@ export function MerchantProductsPage() {
             }
           />
 
-          {meta && meta.last_page > 1 ? (
-            <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-              <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-                صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  {t('common.prevPage')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= meta.last_page}
-                  onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-                >
-                  {t('common.nextPage')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <InfiniteScrollSentinel
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => void fetchNextPage()}
+            totalLoaded={products.length}
+            totalCount={meta?.total}
+          />
         </Card>
       </div>
 

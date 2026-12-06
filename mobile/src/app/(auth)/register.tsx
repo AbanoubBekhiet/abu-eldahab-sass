@@ -1,15 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from 'expo-router';
-import { Lock, Mail, Phone, Store, User } from 'lucide-react-native';
+import { Home, Lock, Mail, MapPin, Phone, Store, User } from 'lucide-react-native';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchCart, registerCustomer, syncCart } from '@/api/storefrontApi';
+import { fetchCart, registerCustomer } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
+import { MapLocationPicker } from '@/components/ui/MapLocationPicker';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
@@ -34,6 +35,8 @@ export default function CustomerRegisterScreen() {
   const {
     control,
     handleSubmit,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
@@ -43,8 +46,16 @@ export default function CustomerRegisterScreen() {
       email: '',
       password: '',
       password_confirmation: '',
+      area: '',
+      street: '',
+      landmark: '',
+      latitude: null,
+      longitude: null,
     },
   });
+
+  const latValue = useWatch({ control, name: 'latitude' });
+  const lngValue = useWatch({ control, name: 'longitude' });
 
   const onSubmit = async (values: RegisterValues) => {
     setServerError(null);
@@ -56,28 +67,26 @@ export default function CustomerRegisterScreen() {
         email: values.email || null,
         password: values.password,
         password_confirmation: values.password_confirmation,
+        area: values.area,
+        street: values.street,
+        landmark: values.landmark || null,
+        latitude: values.latitude as number,
+        longitude: values.longitude as number,
         locale: 'ar',
       });
       await setAuth(auth.user, auth.token);
 
       if (tenantSlug) {
-        const localItems = useCartStore.getState().itemsByTenant[tenantSlug] ?? [];
-        const syncedCart =
-          localItems.length > 0
-            ? await syncCart(
-                localItems.map((item) => ({
-                  product_id: item.product_id,
-                  product_variant_id: item.product_variant_id,
-                  quantity: item.quantity,
-                })),
-              )
-            : await fetchCart();
-
-        replaceFromServer(tenantSlug, syncedCart);
-        queryClient.setQueryData(queryKeys.cart(tenantSlug), syncedCart);
+        queryClient.removeQueries({ queryKey: ['cart'] });
+        queryClient.removeQueries({ queryKey: ['favorites'] });
+        queryClient.removeQueries({ queryKey: ['addresses'] });
+        queryClient.removeQueries({ queryKey: ['orders'] });
+        const dbCart = await fetchCart();
+        replaceFromServer(tenantSlug, dbCart);
+        queryClient.setQueryData(queryKeys.cart(tenantSlug), dbCart);
       }
 
-      showToast('تم إنشاء حسابك بنجاح', 'success');
+      showToast('تم إنشاء حسابك وحفظ عنوانك بنجاح', 'success');
       if (router.canGoBack()) {
         router.back();
       } else {
@@ -101,10 +110,10 @@ export default function CustomerRegisterScreen() {
         className="flex-1"
       >
         <ScrollView
-          contentContainerClassName="px-4 py-6"
+          contentContainerClassName="px-4 py-6 pb-10"
           keyboardShouldPersistTaps="handled"
         >
-          <View className="mx-auto w-full max-w-[420px] gap-4 rounded-xl border border-outline-subtle bg-surface-card p-5">
+          <View className="mx-auto w-full max-w-[440px] gap-4 rounded-xl border border-outline-subtle bg-surface-card p-5">
             {tenantConfig ? (
               <View className="flex-row items-center justify-between gap-3 rounded-lg border border-outline bg-ice-surface p-3">
                 <Pressable
@@ -150,7 +159,7 @@ export default function CustomerRegisterScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="رقم الهاتف"
-                  placeholder="01012345678"
+                  placeholder="+201024589120"
                   keyboardType="phone-pad"
                   value={value}
                   onBlur={onBlur}
@@ -212,6 +221,61 @@ export default function CustomerRegisterScreen() {
                 />
               )}
             />
+
+            {/* Mandatory Address & Map Location Picker */}
+            <View className="gap-3 border-t border-outline-subtle pt-3">
+              <Text className="font-headline text-sm text-on-surface text-right">
+                عنوان التوصيل الأساسي (إلزامي)
+              </Text>
+
+              <MapLocationPicker
+                latitude={latValue ?? null}
+                longitude={lngValue ?? null}
+                onChange={(coords, hint) => {
+                  setValue('latitude', coords.latitude, { shouldValidate: true });
+                  setValue('longitude', coords.longitude, { shouldValidate: true });
+                  if (hint?.area && !getValues('area')) {
+                    setValue('area', hint.area, { shouldValidate: true });
+                  }
+                  if (hint?.street && !getValues('street')) {
+                    setValue('street', hint.street, { shouldValidate: true });
+                  }
+                }}
+                error={errors.latitude?.message ?? errors.longitude?.message}
+              />
+
+              <Controller
+                control={control}
+                name="area"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <AppInput
+                    label="المنطقة / الحي *"
+                    placeholder="مثال: سموحة"
+                    value={value}
+                    onBlur={onBlur}
+                    onChangeText={onChange}
+                    error={errors.area?.message}
+                    leadingIcon={<MapPin size={18} color={palette.onSurfaceSubtle} />}
+                  />
+                )}
+              />
+
+              <Controller
+                control={control}
+                name="street"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <AppInput
+                    label="اسم الشارع *"
+                    placeholder="مثال: 14 شارع فوزي معاذ"
+                    value={value}
+                    onBlur={onBlur}
+                    onChangeText={onChange}
+                    error={errors.street?.message}
+                    leadingIcon={<Home size={18} color={palette.onSurfaceSubtle} />}
+                  />
+                )}
+              />
+            </View>
 
             {serverError ? (
               <View className="rounded-md bg-error-container px-3.5 py-2.5">

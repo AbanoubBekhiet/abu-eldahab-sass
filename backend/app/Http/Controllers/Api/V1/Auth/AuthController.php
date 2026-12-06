@@ -43,7 +43,11 @@ class AuthController extends Controller
         if ($user->tenant_id !== null) {
             $tenant = Tenant::query()->find($user->tenant_id);
             if ($tenant === null || $tenant->isSuspended()) {
-                return response()->json(['message' => 'Your store is currently suspended.'], 403);
+                return response()->json([
+                    'message' => 'هذه المنصة متوقفة حالياً. يرجى التواصل مع إدارة المنصة.',
+                    'code' => 'TENANT_SUSPENDED',
+                    'suspension_reason' => $tenant?->suspension_reason,
+                ], 403);
             }
             TenantContext::current()->setTenant($tenant);
         }

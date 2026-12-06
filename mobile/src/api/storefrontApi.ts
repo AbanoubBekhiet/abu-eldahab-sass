@@ -91,6 +91,11 @@ export async function registerCustomer(payload: {
   email?: string | null;
   password: string;
   password_confirmation: string;
+  area: string;
+  street: string;
+  landmark?: string | null;
+  latitude: number;
+  longitude: number;
   locale?: 'ar';
 }): Promise<{ user: CustomerUser; token: string }> {
   const res = await apiRequest<ApiResponse<{ user: CustomerUser; token: string }>>(
@@ -174,7 +179,6 @@ export async function checkoutOrder(payload: {
     city?: string;
     area: string;
     street: string;
-    building?: string;
   };
   delivery_slot: DeliverySlot;
   scheduled_at?: string | null;
@@ -223,12 +227,8 @@ export async function createAddress(payload: {
   city?: string;
   area: string;
   street: string;
-  building?: string;
-  floor?: string;
-  apartment?: string;
   landmark?: string;
   delivery_notes?: string;
-  is_default?: boolean;
 }): Promise<CustomerAddress> {
   const res = await apiRequest<ApiResponse<CustomerAddress>>('/storefront/addresses', {
     method: 'POST',
@@ -244,12 +244,8 @@ export async function updateAddress(
     city?: string;
     area: string;
     street: string;
-    building?: string;
-    floor?: string;
-    apartment?: string;
     landmark?: string;
     delivery_notes?: string;
-    is_default?: boolean;
   }>,
 ): Promise<CustomerAddress> {
   const res = await apiRequest<ApiResponse<CustomerAddress>>(`/storefront/addresses/${id}`, {

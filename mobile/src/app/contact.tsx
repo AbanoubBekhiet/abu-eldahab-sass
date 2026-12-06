@@ -41,7 +41,10 @@ export default function ContactMerchantScreen() {
   const whatsappDigits = contact.whatsapp ? contact.whatsapp.replace(/[^0-9]/g, '') : '';
 
   const socialEntries = Object.entries(contact.social_links ?? {}).filter(
-    ([, url]) => typeof url === 'string' && url.trim().length > 0,
+    ([platform, url]) =>
+      !['x', 'website'].includes(platform) &&
+      typeof url === 'string' &&
+      url.trim().length > 0,
   ) as [string, string][];
 
   return (

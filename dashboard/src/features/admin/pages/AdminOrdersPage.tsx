@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Eye, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
@@ -10,12 +10,13 @@ import {
   DataTable,
   Drawer,
   ErrorState,
+  InfiniteScrollSentinel,
   Select,
   TableSkeleton,
   type DataTableColumnDef,
 } from '@/components/ui';
 import { OrderDetailContent } from '@/features/shared/OrderDetailContent';
-import { ORDER_STATUS_BADGE } from '@/features/shared/orderDisplay';
+import { ORDER_STATUS_BADGE, ORDER_STATUS_CLASSES } from '@/features/shared/orderDisplay';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import type { OrderSummary } from '@/types/api';
@@ -28,7 +29,6 @@ import {
 export function AdminOrdersPage() {
   const { t } = useTranslation();
 
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [tenantFilter, setTenantFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -36,12 +36,11 @@ export function AdminOrdersPage() {
 
   const queryParams = useMemo(
     () => ({
-      page,
       search: search.trim() || undefined,
       tenant_id: tenantFilter !== 'all' ? Number(tenantFilter) : undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
     }),
-    [page, search, tenantFilter, statusFilter],
+    [search, tenantFilter, statusFilter],
   );
 
   const {
@@ -49,9 +48,17 @@ export function AdminOrdersPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.admin.orders(queryParams),
-    queryFn: () => fetchAdminOrdersApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchAdminOrdersApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const { data: tenantsRes } = useQuery({
@@ -70,8 +77,11 @@ export function AdminOrdersPage() {
     enabled: selectedOrderId !== null,
   });
 
-  const orders = ordersRes?.data ?? [];
-  const meta = ordersRes?.meta;
+  const orders = useMemo(
+    () => ordersRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [ordersRes],
+  );
+  const meta = ordersRes?.pages[0]?.meta;
   const tenants = tenantsRes?.data ?? [];
 
   const columns: DataTableColumnDef<OrderSummary>[] = [
@@ -129,7 +139,10 @@ export function AdminOrdersPage() {
       accessorKey: 'status',
       header: 'الحالة',
       cell: ({ row }) => (
-        <Badge variant={ORDER_STATUS_BADGE[row.original.status]}>
+        <Badge
+          variant={ORDER_STATUS_BADGE[row.original.status]}
+          className={ORDER_STATUS_CLASSES[row.original.status].badge}
+        >
           {t(`orderStatus.${row.original.status}`)}
         </Badge>
       ),
@@ -159,7 +172,6 @@ export function AdminOrdersPage() {
       searchValue={search}
       onSearchChange={(val) => {
         setSearch(val);
-        setPage(1);
       }}
       searchPlaceholder="ابحث برقم الطلب أو اسم العميل أو الهاتف..."
       headerActions={
@@ -180,7 +192,6 @@ export function AdminOrdersPage() {
               value={tenantFilter}
               onValueChange={(val) => {
                 setTenantFilter(val);
-                setPage(1);
               }}
               className="w-48"
               options={[
@@ -193,7 +204,6 @@ export function AdminOrdersPage() {
               value={statusFilter}
               onValueChange={(val) => {
                 setStatusFilter(val);
-                setPage(1);
               }}
               className="w-44"
               options={[
@@ -219,33 +229,13 @@ export function AdminOrdersPage() {
           emptySubtitle="جرّب تغيير المتجر أو حالة الطلب لعرض النتائج."
         />
 
-        {meta && meta.last_page > 1 ? (
-          <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-            <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-              صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                {t('common.prevPage')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-              >
-                {t('common.nextPage')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <InfiniteScrollSentinel
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
+          totalLoaded={orders.length}
+          totalCount={meta?.total}
+        />
       </Card>
 
       {/* Read-Only Cross-Tenant Order Detail Drawer */}

@@ -23,6 +23,7 @@ class StorefrontAddressController extends Controller
             ->where('user_id', $customer->id)
             ->orderByDesc('is_default')
             ->latest()
+            ->limit(1)
             ->get();
 
         return response()->json([
@@ -36,22 +37,30 @@ class StorefrontAddressController extends Controller
         $customer = $request->user();
         $validated = $request->validated();
 
-        $address = DB::transaction(function () use ($customer, $validated): CustomerAddress {
-            $isDefault = (bool) ($validated['is_default'] ?? false);
-            if ($isDefault || ! CustomerAddress::query()->where('user_id', $customer->id)->exists()) {
-                CustomerAddress::query()->where('user_id', $customer->id)->update(['is_default' => false]);
-                $isDefault = true;
+        [$address, $wasCreated] = DB::transaction(function () use ($customer, $validated): array {
+            $existing = CustomerAddress::query()
+                ->where('user_id', $customer->id)
+                ->orderByDesc('is_default')
+                ->latest()
+                ->first();
+
+            if ($existing !== null) {
+                $existing->update(array_merge($validated, ['is_default' => true]));
+
+                return [$existing->fresh() ?? $existing, false];
             }
 
-            return CustomerAddress::query()->create(array_merge($validated, [
+            $created = CustomerAddress::query()->create(array_merge($validated, [
                 'user_id' => $customer->id,
-                'is_default' => $isDefault,
+                'is_default' => true,
             ]));
+
+            return [$created, true];
         });
 
         return response()->json([
             'data' => new CustomerAddressResource($address),
-        ], 201);
+        ], $wasCreated ? 201 : 200);
     }
 
     public function update(StoreAddressRequest $request, CustomerAddress $address): JsonResponse

@@ -78,6 +78,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   } | null;
 
   if (!response.ok) {
+    if (
+      response.status === 403 &&
+      payload?.code === 'TENANT_SUSPENDED' &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('tatbeky:tenant-suspended', {
+          detail: { message: payload.message },
+        }),
+      );
+    }
     throw new ApiError(
       payload?.message ?? 'حدث خطأ غير متوقع في الاتصال بالخادم',
       response.status,

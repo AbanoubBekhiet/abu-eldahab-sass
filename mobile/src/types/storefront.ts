@@ -6,16 +6,13 @@ export type OrderStatus =
   | 'delivered'
   | 'cancelled';
 
-export type PaymentMethod = 'cod' | 'card' | 'wallet';
-export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+export type PaymentMethod = 'cod';
 export type DeliverySlot = 'instant' | 'scheduled';
 
 export interface SocialLinks {
   facebook?: string | null;
   instagram?: string | null;
   tiktok?: string | null;
-  x?: string | null;
-  website?: string | null;
 }
 
 export interface TenantConfig {
@@ -23,8 +20,8 @@ export interface TenantConfig {
   uuid: string;
   slug: string;
   app_name: string;
-  app_name_en: string | null;
   status: 'pending_onboarding' | 'active' | 'suspended';
+  suspension_reason?: string | null;
   logo_url: string | null;
   logo_thumb_url: string | null;
   app_icon_url: string | null;
@@ -64,9 +61,7 @@ export interface CustomerUser {
 
 export interface CategoryItem {
   id: number;
-  parent_id: number | null;
   name: string;
-  name_en: string | null;
   slug: string;
   description: string | null;
   image_url: string | null;
@@ -74,7 +69,6 @@ export interface CategoryItem {
   sort_order: number;
   is_active: boolean;
   products_count?: number;
-  children?: CategoryItem[];
 }
 
 export interface ProductImage {
@@ -87,8 +81,6 @@ export interface ProductImage {
 export interface ProductVariantItem {
   id: number;
   label: string;
-  label_en: string | null;
-  sku: string | null;
   price: number;
   compare_at_price: number | null;
   stock_quantity: number;
@@ -102,10 +94,7 @@ export interface ProductItem {
   category_id: number;
   category_name?: string | null;
   name: string;
-  name_en: string | null;
   slug: string;
-  sku: string | null;
-  barcode: string | null;
   description: string | null;
   price: number;
   compare_at_price: number | null;
@@ -147,9 +136,6 @@ export interface CustomerAddress {
   city: string;
   area: string;
   street: string;
-  building: string | null;
-  floor?: string | null;
-  apartment?: string | null;
   landmark?: string | null;
   notes: string | null;
   is_default: boolean;
@@ -182,7 +168,6 @@ export interface OrderSummary {
   order_number: string;
   status: OrderStatus;
   payment_method: PaymentMethod;
-  payment_status: PaymentStatus;
   delivery_slot: DeliverySlot;
   scheduled_at: string | null;
   subtotal: number;
@@ -196,7 +181,6 @@ export interface OrderSummary {
     city?: string;
     area?: string;
     street?: string;
-    building?: string;
   } | null;
   notes: string | null;
   cancellation_reason: string | null;

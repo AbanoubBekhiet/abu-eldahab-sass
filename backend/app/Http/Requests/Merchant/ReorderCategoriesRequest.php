@@ -28,11 +28,6 @@ class ReorderCategoriesRequest extends FormRequest
                 Rule::exists('categories', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
             ],
             'items.*.sort_order' => ['required', 'integer', 'min:0'],
-            'items.*.parent_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('categories', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
-            ],
         ];
     }
 }

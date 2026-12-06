@@ -35,6 +35,12 @@
       ],
       "expo-secure-store",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "يستخدم التطبيق موقعك لتحديد عنوان التوصيل بدقة."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#1B365D"

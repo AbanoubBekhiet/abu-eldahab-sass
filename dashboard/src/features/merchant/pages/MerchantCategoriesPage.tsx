@@ -24,7 +24,6 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  Select,
   Switch,
   Textarea,
 } from '@/components/ui';
@@ -64,11 +63,6 @@ export function MerchantCategoriesPage() {
     queryFn: () => fetchCategoriesApi({ search: search.trim() || undefined }),
   });
 
-  const { data: flatCategories = [] } = useQuery({
-    queryKey: queryKeys.merchant.categories({ flat: true }),
-    queryFn: () => fetchCategoriesApi({ flat: true }),
-  });
-
   const {
     register,
     handleSubmit,
@@ -79,9 +73,7 @@ export function MerchantCategoriesPage() {
   } = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
-      parent_id: null,
       name: '',
-      name_en: '',
       description: '',
       sort_order: 0,
       is_active: true,
@@ -95,12 +87,10 @@ export function MerchantCategoriesPage() {
     }
   }, [drawerOpen]);
 
-  const openCreateDrawer = (parentId: number | null = null) => {
+  const openCreateDrawer = () => {
     setEditingCategory(null);
     reset({
-      parent_id: parentId,
       name: '',
-      name_en: '',
       description: '',
       sort_order: categories.length + 1,
       is_active: true,
@@ -113,9 +103,7 @@ export function MerchantCategoriesPage() {
   const openEditDrawer = (cat: CategoryItem) => {
     setEditingCategory(cat);
     reset({
-      parent_id: cat.parent_id ?? null,
       name: cat.name,
-      name_en: cat.name_en ?? '',
       description: cat.description ?? '',
       sort_order: cat.sort_order ?? 0,
       is_active: cat.is_active,
@@ -184,17 +172,9 @@ export function MerchantCategoriesPage() {
     const items = updated.map((cat, idx) => ({
       id: cat.id,
       sort_order: idx + 1,
-      parent_id: cat.parent_id,
     }));
     reorderMutation.mutate(items);
   };
-
-  const parentOptions = [
-    { value: '0', label: 'قسم رئيسي (بدون قسم أب)' },
-    ...flatCategories
-      .filter((c) => c.parent_id === null && c.id !== editingCategory?.id)
-      .map((c) => ({ value: String(c.id), label: c.name })),
-  ];
 
   const handleImagePick = (file: File) => {
     setImageFile(file);
@@ -207,7 +187,6 @@ export function MerchantCategoriesPage() {
     reader.readAsDataURL(file);
   };
 
-  const parentIdValue = watch('parent_id');
   const isActiveValue = watch('is_active');
 
   return (
@@ -218,7 +197,7 @@ export function MerchantCategoriesPage() {
       onSearchChange={setSearch}
       searchPlaceholder="ابحث باسم القسم..."
       headerActions={
-        <Button type="button" onClick={() => openCreateDrawer(null)}>
+        <Button type="button" onClick={() => openCreateDrawer()}>
           <FolderPlus className="w-4 h-4" aria-hidden="true" />
           <span>{t('merchant.categories.addAction')}</span>
         </Button>
@@ -232,9 +211,9 @@ export function MerchantCategoriesPage() {
         <Card className="p-6">
           <EmptyState
             title="لا توجد أقسام بعد"
-            subtitle="أضف الأقسام الرئيسية والفرعية لتنظيم منتجات متجرك أمام العملاء."
+            subtitle="أضف أقسام متجرك لتنظيم المنتجات أمام العملاء."
             action={
-              <Button onClick={() => openCreateDrawer(null)}>
+              <Button onClick={() => openCreateDrawer()}>
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>{t('merchant.categories.addAction')}</span>
               </Button>
@@ -269,14 +248,6 @@ export function MerchantCategoriesPage() {
                       <h2 className="font-headline text-title-md text-on-surface truncate">
                         {cat.name}
                       </h2>
-                      {cat.name_en ? (
-                        <span
-                          className="font-body text-body-sm text-on-surface-subtle truncate"
-                          dir="ltr"
-                        >
-                          {cat.name_en}
-                        </span>
-                      ) : null}
                       <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
                         {formatNumber(cat.products_count ?? 0)} منتج • ترتيب #{cat.sort_order}
                       </span>
@@ -291,50 +262,6 @@ export function MerchantCategoriesPage() {
                   <p className="font-body text-body-sm text-on-surface-muted line-clamp-2">
                     {cat.description}
                   </p>
-                ) : null}
-
-                {/* Nested Subcategories */}
-                {cat.children && cat.children.length > 0 ? (
-                  <div className="p-3 rounded-md bg-surface border border-outline-subtle flex flex-col gap-2">
-                    <span className="font-label text-label-sm text-on-surface-subtle">
-                      الأقسام الفرعية ({formatNumber(cat.children.length)})
-                    </span>
-                    <div className="flex flex-col gap-1.5">
-                      {cat.children.map((child) => (
-                        <div
-                          key={child.id}
-                          className="flex items-center justify-between gap-2 bg-surface-card border border-outline-subtle rounded-sm px-2.5 py-1.5"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-title text-title-sm text-on-surface truncate">
-                              {child.name}
-                            </span>
-                            <Badge variant={child.is_active ? 'primary' : 'neutral'}>
-                              {formatNumber(child.products_count ?? 0)}
-                            </Badge>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              aria-label={`تعديل ${child.name}`}
-                              onClick={() => openEditDrawer(child)}
-                              className="p-1 text-primary hover:bg-ice-surface rounded cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`حذف ${child.name}`}
-                              onClick={() => setDeletingCategory(child)}
-                              className="p-1 text-error hover:bg-error-container rounded cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
                 ) : null}
               </div>
 
@@ -362,17 +289,6 @@ export function MerchantCategoriesPage() {
                         <ArrowDown className="w-4 h-4" />
                       </Button>
                     </>
-                  ) : null}
-                  {cat.parent_id === null ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => openCreateDrawer(cat.id)}
-                    >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>قسم فرعي</span>
-                    </Button>
                   ) : null}
                 </div>
 
@@ -445,29 +361,11 @@ export function MerchantCategoriesPage() {
             </label>
           </div>
 
-          <Select
-            label="القسم الرئيسي (الأب)"
-            value={parentIdValue ? String(parentIdValue) : '0'}
-            onValueChange={(val) =>
-              setValue('parent_id', val === '0' ? null : Number(val), { shouldDirty: true })
-            }
-            options={parentOptions}
-          />
-
           <Input
-            label="اسم القسم (بالعربية)"
+            label="اسم القسم"
             placeholder="مثال: خضار وفواكه"
             error={errors.name?.message}
             {...register('name')}
-          />
-
-          <Input
-            label="الاسم بالإنجليزية (اختياري)"
-            dir="ltr"
-            className="text-start"
-            placeholder="Fresh Produce"
-            error={errors.name_en?.message}
-            {...register('name_en')}
           />
 
           <Textarea

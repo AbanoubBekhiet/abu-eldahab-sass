@@ -18,7 +18,6 @@ export const onboardingSchema = z.object({
     .trim()
     .min(2, 'اسم التطبيق مطلوب (حرفان على الأقل)')
     .max(120, 'الحد الأقصى 120 حرف'),
-  app_name_en: z.string().trim().max(120, 'الحد الأقصى 120 حرف').optional().or(z.literal('')),
   primary_color: z.string().regex(hexColorRegex, 'صيغة اللون الأساسي يجب أن تكون #RRGGBB'),
   secondary_color: z.string().regex(hexColorRegex, 'صيغة اللون الثانوي يجب أن تكون #RRGGBB'),
   accent_color: z.string().regex(hexColorRegex, 'صيغة لون التمييز يجب أن تكون #RRGGBB'),
@@ -31,8 +30,6 @@ export const onboardingSchema = z.object({
       facebook: optionalUrl,
       instagram: optionalUrl,
       tiktok: optionalUrl,
-      x: optionalUrl,
-      website: optionalUrl,
     })
     .optional(),
 });
@@ -42,7 +39,6 @@ export type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 export const settingsSchema = onboardingSchema.extend({
   delivery_area: z.string().trim().max(255, 'نطاق التوصيل طويل جداً').optional().or(z.literal('')),
   description: z.string().trim().max(2000, 'الوصف طويل جداً').optional().or(z.literal('')),
-  currency: z.string().trim().min(1, 'العملة مطلوبة').max(8),
   delivery_fee: z.number().min(0, 'رسوم التوصيل لا يمكن أن تكون سالبة').max(10000),
   free_delivery_threshold: z
     .number()
@@ -66,9 +62,7 @@ export const settingsSchema = onboardingSchema.extend({
 export type SettingsFormValues = z.infer<typeof settingsSchema>;
 
 export const categorySchema = z.object({
-  parent_id: z.number().int().positive().nullable(),
   name: z.string().trim().min(2, 'اسم القسم مطلوب').max(150),
-  name_en: z.string().trim().max(150).optional().or(z.literal('')),
   description: z.string().trim().max(1000).optional().or(z.literal('')),
   sort_order: z.number().int().min(0, 'الترتيب يجب أن يكون 0 أو أكثر').max(100000),
   is_active: z.boolean(),
@@ -79,8 +73,6 @@ export type CategoryFormValues = z.infer<typeof categorySchema>;
 export const productVariantSchema = z.object({
   id: z.number().int().positive().optional(),
   label: z.string().trim().min(1, 'اسم المتغير مطلوب').max(100),
-  label_en: z.string().trim().max(100).optional().or(z.literal('')),
-  sku: z.string().trim().max(80).optional().or(z.literal('')),
   price: z.number().min(0, 'السعر يجب أن يكون 0 أو أكثر'),
   compare_at_price: z.number().min(0, 'السعر قبل الخصم يجب أن يكون 0 أو أكثر').nullable(),
   stock_quantity: z.number().int().min(0, 'المخزون يجب أن يكون 0 أو أكثر'),
@@ -91,9 +83,6 @@ export const productVariantSchema = z.object({
 export const productSchema = z.object({
   category_id: z.number().int().min(1, 'يرجى اختيار القسم'),
   name: z.string().trim().min(2, 'اسم المنتج مطلوب').max(200),
-  name_en: z.string().trim().max(200).optional().or(z.literal('')),
-  sku: z.string().trim().max(80).optional().or(z.literal('')),
-  barcode: z.string().trim().max(80).optional().or(z.literal('')),
   description: z.string().trim().max(5000).optional().or(z.literal('')),
   price: z.number().min(0, 'السعر يجب أن يكون 0 أو أكثر').max(9999999),
   compare_at_price: z.number().min(0, 'السعر قبل الخصم غير صالح').max(9999999).nullable(),

@@ -1,27 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { MapPin, Pencil, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Modal, Pressable, RefreshControl, ScrollView, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  createAddress,
-  deleteAddress,
-  fetchAddresses,
-  updateAddress,
-} from '@/api/storefrontApi';
+import { createAddress, fetchAddresses, updateAddress } from '@/api/storefrontApi';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
-import {
-  ConfirmDialog,
-  EmptyState,
-  ErrorState,
-  ListSkeleton,
-} from '@/components/ui/StateViews';
+import { EmptyState, ErrorState, ListSkeleton } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { addressSchema, type AddressValues } from '@/schemas/storefrontSchemas';
@@ -40,7 +30,6 @@ export default function AddressesScreen() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerAddress | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<CustomerAddress | null>(null);
 
   const addressesQuery = useQuery({
     queryKey: queryKeys.addresses(tenantSlug),
@@ -60,11 +49,7 @@ export default function AddressesScreen() {
       city: '',
       area: '',
       street: '',
-      building: '',
-      floor: '',
-      apartment: '',
       landmark: '',
-      is_default: false,
     },
   });
 
@@ -75,11 +60,7 @@ export default function AddressesScreen() {
       city: '',
       area: '',
       street: '',
-      building: '',
-      floor: '',
-      apartment: '',
       landmark: '',
-      is_default: (addressesQuery.data?.length ?? 0) === 0,
     });
     setFormOpen(true);
   };
@@ -91,11 +72,7 @@ export default function AddressesScreen() {
       city: addr.city ?? '',
       area: addr.area,
       street: addr.street,
-      building: addr.building ?? '',
-      floor: addr.floor ?? '',
-      apartment: addr.apartment ?? '',
       landmark: addr.landmark ?? '',
-      is_default: addr.is_default,
     });
     setFormOpen(true);
   };
@@ -107,11 +84,7 @@ export default function AddressesScreen() {
         city: values.city || undefined,
         area: values.area,
         street: values.street,
-        building: values.building || undefined,
-        floor: values.floor || undefined,
-        apartment: values.apartment || undefined,
         landmark: values.landmark || undefined,
-        is_default: values.is_default,
       };
       if (editing) {
         return updateAddress(editing.id, payload);
@@ -121,37 +94,25 @@ export default function AddressesScreen() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.addresses(tenantSlug) });
       setFormOpen(false);
-      showToast(editing ? 'تم تحديث العنوان' : 'تمت إضافة العنوان بنجاح', 'success');
+      showToast(editing ? 'تم تحديث العنوان' : 'تم حفظ العنوان بنجاح', 'success');
     },
     onError: (err) => {
       showToast(extractErrorMessage(err, 'تعذر حفظ العنوان.'), 'error');
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteAddress(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.addresses(tenantSlug) });
-      setDeleteTarget(null);
-      showToast('تم حذف العنوان', 'info');
-    },
-    onError: (err) => {
-      showToast(extractErrorMessage(err, 'تعذر حذف العنوان.'), 'error');
-    },
-  });
-
-  const addresses = addressesQuery.data ?? [];
+  const primaryAddress = addressesQuery.data?.[0] ?? null;
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
       <ScreenHeader
-        title="العناوين المحفوظة"
+        title="عنوان التوصيل"
         rightAction={
-          token ? (
+          token && !primaryAddress ? (
             <Pressable
               onPress={openCreate}
               accessibilityRole="button"
-              accessibilityLabel="إضافة عنوان جديد"
+              accessibilityLabel="إضافة عنوان التوصيل"
               className="h-[44px] w-[44px] items-center justify-center rounded-full bg-primary"
             >
               <Plus size={20} color={palette.onPrimary} />
@@ -163,8 +124,8 @@ export default function AddressesScreen() {
       {!token ? (
         <View className="flex-1 justify-center p-4">
           <EmptyState
-            title="سجّل دخولك لإدارة عناوينك"
-            description="احفظ عنوان المنزل والعمل لسهولة إتمام الطلبات."
+            title="سجّل دخولك لعرض عنوان التوصيل"
+            description="عرض وتعديل عنوان التوصيل الوحيد الخاص بحسابك."
             actionLabel="تسجيل الدخول"
             onAction={() => router.push('/(auth)/login')}
             icon={<MapPin size={26} color={palette.primary} />}
@@ -172,7 +133,7 @@ export default function AddressesScreen() {
         </View>
       ) : addressesQuery.isLoading ? (
         <View className="p-4">
-          <ListSkeleton rows={3} />
+          <ListSkeleton rows={2} />
         </View>
       ) : addressesQuery.isError ? (
         <View className="p-4">
@@ -189,60 +150,40 @@ export default function AddressesScreen() {
             />
           }
         >
-          {addresses.length === 0 ? (
+          {!primaryAddress ? (
             <EmptyState
-              title="لا توجد عناوين محفوظة"
-              description="أضف عنوان التوصيل الأول لتسريع طلباتك القادمة."
-              actionLabel="إضافة عنوان"
+              title="لم يتم حفظ عنوان التوصيل بعد"
+              description="أضف عنوان التوصيل الخاص بك لاستخدامه في طلباتك."
+              actionLabel="إضافة العنوان"
               onAction={openCreate}
             />
           ) : (
-            addresses.map((addr) => (
-              <View
-                key={addr.id}
-                className="gap-2.5 rounded-xl border border-outline-subtle bg-surface-card p-4"
-              >
-                <View className="flex-row items-center justify-between">
-                  {addr.is_default ? <AppBadge label="افتراضي" tone="mint" /> : <View />}
-                  <Text className="font-headline text-base text-on-surface">{addr.label}</Text>
-                </View>
-
-                <Text className="font-body text-sm text-on-surface-muted text-right">
-                  {[
-                    addr.area,
-                    addr.street,
-                    addr.building ? `عقار ${addr.building}` : null,
-                    addr.floor ? `الدور ${addr.floor}` : null,
-                    addr.apartment ? `شقة ${addr.apartment}` : null,
-                    addr.city,
-                  ]
-                    .filter(Boolean)
-                    .join('، ')}
+            <View className="gap-2.5 rounded-xl border border-outline-subtle bg-surface-card p-4">
+              <View className="flex-row items-center justify-between">
+                <AppBadge label="عنوان التوصيل الأساسي" tone="mint" />
+                <Text className="font-headline text-base text-on-surface">
+                  {primaryAddress.label}
                 </Text>
-
-                <View className="flex-row items-center justify-end gap-2 border-t border-outline-subtle pt-2.5">
-                  <Pressable
-                    onPress={() => setDeleteTarget(addr)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`حذف ${addr.label}`}
-                    className="min-h-[44px] flex-row items-center gap-1 rounded-md border border-error-container bg-error-container px-3"
-                  >
-                    <Text className="font-label text-xs text-on-error-container">حذف</Text>
-                    <Trash2 size={14} color={palette.onErrorContainer} />
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => openEdit(addr)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`تعديل ${addr.label}`}
-                    className="min-h-[44px] flex-row items-center gap-1 rounded-md border border-outline-subtle bg-surface px-3"
-                  >
-                    <Text className="font-label text-xs text-primary">تعديل</Text>
-                    <Pencil size={14} color={palette.primary} />
-                  </Pressable>
-                </View>
               </View>
-            ))
+
+              <Text className="font-body text-sm text-on-surface-muted text-right">
+                {[primaryAddress.area, primaryAddress.street, primaryAddress.city]
+                  .filter(Boolean)
+                  .join('، ')}
+              </Text>
+
+              <View className="flex-row items-center justify-end border-t border-outline-subtle pt-2.5">
+                <Pressable
+                  onPress={() => openEdit(primaryAddress)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`تعديل ${primaryAddress.label}`}
+                  className="min-h-[44px] flex-row items-center gap-1 rounded-md border border-outline-subtle bg-surface px-3"
+                >
+                  <Text className="font-label text-xs text-primary">تعديل العنوان</Text>
+                  <Pencil size={14} color={palette.primary} />
+                </Pressable>
+              </View>
+            </View>
           )}
         </ScrollView>
       )}
@@ -323,55 +264,6 @@ export default function AddressesScreen() {
                 )}
               />
 
-              <View className="flex-row gap-2">
-                <View className="flex-1">
-                  <Controller
-                    control={control}
-                    name="floor"
-                    render={({ field: { onChange, value } }) => (
-                      <AppInput
-                        label="الدور"
-                        placeholder="3"
-                        value={value ?? ''}
-                        onChangeText={onChange}
-                      />
-                    )}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Controller
-                    control={control}
-                    name="building"
-                    render={({ field: { onChange, value } }) => (
-                      <AppInput
-                        label="العقار"
-                        placeholder="12"
-                        value={value ?? ''}
-                        onChangeText={onChange}
-                      />
-                    )}
-                  />
-                </View>
-              </View>
-
-              <Controller
-                control={control}
-                name="is_default"
-                render={({ field: { onChange, value } }) => (
-                  <View className="flex-row items-center justify-between py-1">
-                    <Switch
-                      value={Boolean(value)}
-                      onValueChange={onChange}
-                      trackColor={{ false: palette.outlineSubtle, true: palette.mintSurface }}
-                      thumbColor={value ? palette.primary : palette.surfaceCard}
-                    />
-                    <Text className="font-title text-sm text-on-surface">
-                      تعيين كعنوان افتراضي
-                    </Text>
-                  </View>
-                )}
-              />
-
               <View className="flex-row gap-2.5 pt-2">
                 <View className="flex-1">
                   <AppButton
@@ -392,19 +284,6 @@ export default function AddressesScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-
-      <ConfirmDialog
-        visible={Boolean(deleteTarget)}
-        title="حذف العنوان"
-        description={`هل أنت متأكد من حذف عنوان "${deleteTarget?.label ?? ''}"؟`}
-        confirmLabel="حذف"
-        destructive
-        loading={deleteMutation.isPending}
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
-        }}
-      />
     </SafeAreaView>
   );
 }

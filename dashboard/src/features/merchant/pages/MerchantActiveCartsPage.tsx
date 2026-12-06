@@ -1,9 +1,16 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Eye, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
-import { Badge, Button, Card, DataTable, type DataTableColumnDef } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  InfiniteScrollSentinel,
+  type DataTableColumnDef,
+} from '@/components/ui';
 import { useAuthMe } from '@/features/auth/hooks/useAuth';
 import { CartDetailDrawer } from '@/features/shared/CartDetailDrawer';
 import { formatCurrency, formatDateTime, formatNumber, formatRelativeTime } from '@/lib/format';
@@ -16,7 +23,6 @@ export function MerchantActiveCartsPage() {
   const { data: user } = useAuthMe();
   const currency = user?.tenant?.currency ?? 'ج.م';
 
-  const [page, setPage] = useState(1);
   const [selectedCart, setSelectedCart] = useState<ActiveCart | null>(null);
 
   const {
@@ -24,13 +30,24 @@ export function MerchantActiveCartsPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
-    queryKey: queryKeys.merchant.activeCarts({ page }),
-    queryFn: () => fetchMerchantActiveCartsApi({ page }),
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: queryKeys.merchant.activeCarts({}),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchMerchantActiveCartsApi({ page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
-  const carts = cartsRes?.data ?? [];
-  const meta = cartsRes?.meta;
+  const carts = useMemo(
+    () => cartsRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [cartsRes],
+  );
+  const meta = cartsRes?.pages[0]?.meta;
 
   const columns: DataTableColumnDef<ActiveCart>[] = [
     {
@@ -133,33 +150,13 @@ export function MerchantActiveCartsPage() {
           emptySubtitle="تظهر هنا سلات التسوق المفتوحة التي تحتوي على منتجات قبل إتمام الطلب."
         />
 
-        {meta && meta.last_page > 1 ? (
-          <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-            <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-              صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                {t('common.prevPage')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-              >
-                {t('common.nextPage')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <InfiniteScrollSentinel
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
+          totalLoaded={carts.length}
+          totalCount={meta?.total}
+        />
       </Card>
 
       <CartDetailDrawer

@@ -58,7 +58,9 @@ class ResolveAuthenticatedTenant
 
         if ($tenant->isSuspended()) {
             return response()->json([
-                'message' => 'Your store account is currently suspended. Contact platform support.',
+                'message' => 'هذه المنصة متوقفة حالياً. يرجى التواصل مع إدارة المنصة.',
+                'code' => 'TENANT_SUSPENDED',
+                'suspension_reason' => $tenant->suspension_reason,
             ], 403);
         }
 

@@ -43,10 +43,35 @@ export const registerSchema = z
     password_confirmation: z
       .string()
       .min(8, 'تأكيد كلمة المرور مطلوب.'),
+    area: z
+      .string()
+      .trim()
+      .min(2, 'أدخل المنطقة أو الحي.')
+      .max(120, 'اسم المنطقة طويل جداً.'),
+    street: z
+      .string()
+      .trim()
+      .min(3, 'أدخل اسم الشارع.')
+      .max(255, 'تفاصيل الشارع طويلة جداً.'),
+    landmark: z.string().trim().max(255).optional().or(z.literal('')),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable(),
   })
-  .refine((data) => data.password === data.password_confirmation, {
-    message: 'كلمتا المرور غير متطابقتين.',
-    path: ['password_confirmation'],
+  .superRefine((data, ctx) => {
+    if (data.password !== data.password_confirmation) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'كلمتا المرور غير متطابقتين.',
+        path: ['password_confirmation'],
+      });
+    }
+    if (data.latitude === null || data.longitude === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'يرجى تحديد موقعك على الخريطة.',
+        path: ['latitude'],
+      });
+    }
   });
 
 export const profileSchema = z.object({
@@ -83,14 +108,10 @@ export const addressSchema = z.object({
   street: z
     .string()
     .trim()
-    .min(3, 'أدخل اسم الشارع ورقم العقار.')
+    .min(3, 'أدخل اسم الشارع.')
     .max(255, 'تفاصيل الشارع طويلة جداً.'),
-  building: z.string().trim().max(50).optional().or(z.literal('')),
-  floor: z.string().trim().max(20).optional().or(z.literal('')),
-  apartment: z.string().trim().max(20).optional().or(z.literal('')),
   landmark: z.string().trim().max(255).optional().or(z.literal('')),
   delivery_notes: z.string().trim().max(500).optional().or(z.literal('')),
-  is_default: z.boolean().optional(),
 });
 
 export const checkoutSchema = z
@@ -100,10 +121,9 @@ export const checkoutSchema = z
     street: z.string().trim().optional(),
     city: z.string().trim().optional(),
     label: z.string().trim().optional(),
-    building: z.string().trim().optional(),
     delivery_slot: z.enum(['instant', 'scheduled']),
     scheduled_at: z.string().trim().optional(),
-    payment_method: z.enum(['cod', 'card', 'wallet']),
+    payment_method: z.literal('cod'),
     notes: z.string().trim().max(500, 'الملاحظات طويلة جداً.').optional(),
   })
   .superRefine((val, ctx) => {

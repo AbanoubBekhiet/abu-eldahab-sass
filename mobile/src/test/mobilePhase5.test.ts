@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatCurrency, formatNumber } from '@/lib/format';
 import {
   addressSchema,
   checkoutSchema,
@@ -148,9 +149,27 @@ describe('Storefront Arabic Zod schemas', () => {
         phone: '01012345678',
         email: '',
         password: 'password123',
-        password_confirmation: 'password999',
+        password_confirmation: 'password123',
+        area: 'سموحة',
+        street: '14 شارع فوزي معاذ',
+        latitude: null,
+        longitude: null,
       }).success,
     ).toBe(false);
+
+    expect(
+      registerSchema.safeParse({
+        name: 'أحمد علي',
+        phone: '01012345678',
+        email: '',
+        password: 'password123',
+        password_confirmation: 'password123',
+        area: 'سموحة',
+        street: '14 شارع فوزي معاذ',
+        latitude: 31.2156,
+        longitude: 29.9553,
+      }).success,
+    ).toBe(true);
 
     expect(
       addressSchema.safeParse({
@@ -178,5 +197,11 @@ describe('Storefront Arabic Zod schemas', () => {
         payment_method: 'cod',
       }).success,
     ).toBe(true);
+  });
+
+  it('formats numbers and currency strictly with English digits', () => {
+    expect(formatNumber(0)).toBe('0');
+    expect(formatNumber(1020)).toBe('1,020');
+    expect(formatCurrency(150.5, 'EGP')).toBe('150.5 ج.م');
   });
 });

@@ -134,8 +134,18 @@ it('blocks suspended tenants from merchant portal and mobile storefront', functi
     $merchant->assignRole(UserRole::MerchantAdmin->value);
 
     $this->getJson('/api/v1/storefront/config', ['X-Tenant-Slug' => 'suspended-shop'])
-        ->assertForbidden();
+        ->assertForbidden()
+        ->assertJsonPath('code', 'TENANT_SUSPENDED');
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => $merchant->email,
+        'password' => 'password',
+    ])
+        ->assertForbidden()
+        ->assertJsonPath('code', 'TENANT_SUSPENDED');
 
     Sanctum::actingAs($merchant);
-    $this->getJson('/api/v1/merchant/settings')->assertForbidden();
+    $this->getJson('/api/v1/merchant/settings')
+        ->assertForbidden()
+        ->assertJsonPath('code', 'TENANT_SUSPENDED');
 });

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Eye, Plus, ShieldAlert, ShieldBan, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -13,6 +13,7 @@ import {
   Dialog,
   Drawer,
   ErrorState,
+  InfiniteScrollSentinel,
   Select,
   TableSkeleton,
   Textarea,
@@ -53,7 +54,6 @@ export function AdminTenantsPage() {
   const queryClient = useQueryClient();
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
@@ -65,12 +65,11 @@ export function AdminTenantsPage() {
 
   const queryParams = useMemo(
     () => ({
-      page,
       search: search.trim() || undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
       sort: sortBy,
     }),
-    [page, search, statusFilter, sortBy],
+    [search, statusFilter, sortBy],
   );
 
   const {
@@ -78,9 +77,17 @@ export function AdminTenantsPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.admin.tenants(queryParams),
-    queryFn: () => fetchAdminTenantsApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchAdminTenantsApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const {
@@ -150,8 +157,11 @@ export function AdminTenantsPage() {
     },
   });
 
-  const tenants = tenantsRes?.data ?? [];
-  const meta = tenantsRes?.meta;
+  const tenants = useMemo(
+    () => tenantsRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [tenantsRes],
+  );
+  const meta = tenantsRes?.pages[0]?.meta;
   const counts = meta?.counts;
 
   const columns: DataTableColumnDef<TenantSummary>[] = [
@@ -295,7 +305,6 @@ export function AdminTenantsPage() {
       searchValue={search}
       onSearchChange={(val) => {
         setSearch(val);
-        setPage(1);
       }}
       searchPlaceholder="ابحث باسم المتجر أو الهاتف أو البريد..."
       headerActions={
@@ -321,7 +330,6 @@ export function AdminTenantsPage() {
                   type="button"
                   onClick={() => {
                     setStatusFilter(chip.value);
-                    setPage(1);
                   }}
                   className={`px-4 py-1.5 rounded-full font-label text-label-md transition-colors duration-state-change cursor-pointer ${
                     isSelected
@@ -343,7 +351,6 @@ export function AdminTenantsPage() {
               value={sortBy}
               onValueChange={(val) => {
                 setSortBy(val);
-                setPage(1);
               }}
               className="w-44"
               options={[
@@ -373,33 +380,13 @@ export function AdminTenantsPage() {
             }
           />
 
-          {meta && meta.last_page > 1 ? (
-            <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-              <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-                صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  {t('common.prevPage')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= meta.last_page}
-                  onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-                >
-                  {t('common.nextPage')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <InfiniteScrollSentinel
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => void fetchNextPage()}
+            totalLoaded={tenants.length}
+            totalCount={meta?.total}
+          />
         </Card>
       </div>
 

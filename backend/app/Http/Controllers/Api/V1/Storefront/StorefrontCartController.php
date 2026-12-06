@@ -71,10 +71,25 @@ class StorefrontCartController extends Controller
         ]);
 
         $updatedCart = DB::transaction(function () use ($cart, $item, $validated): Cart {
-            if ($validated['quantity'] === 0) {
+            $requestedQty = (int) $validated['quantity'];
+            if ($requestedQty === 0) {
                 $item->delete();
             } else {
-                $item->update(['quantity' => $validated['quantity']]);
+                ['unitPrice' => $unitPrice, 'availableStock' => $availableStock] = $this->resolveLockedStockAndPrice(
+                    productId: $item->product_id,
+                    variantId: $item->product_variant_id,
+                );
+
+                if ($requestedQty > $availableStock) {
+                    throw ValidationException::withMessages([
+                        'quantity' => ["الكمية المطلوبة غير متوفرة حالياً (المتاح: {$availableStock})."],
+                    ]);
+                }
+
+                $item->update([
+                    'quantity' => $requestedQty,
+                    'unit_price_snapshot' => $unitPrice,
+                ]);
             }
 
             return $this->recalculateCart($cart);
@@ -174,39 +189,26 @@ class StorefrontCartController extends Controller
 
     private function upsertCartItem(Cart $cart, int $productId, ?int $variantId, int $quantityDelta): void
     {
-        $product = Product::query()->findOrFail($productId);
-        if ($product->status !== ProductStatus::Active) {
-            throw ValidationException::withMessages(['product_id' => ['Product is not available.']]);
-        }
-
-        $unitPrice = (float) $product->price;
-        $availableStock = $product->stock_quantity;
-
-        if ($variantId !== null) {
-            $variant = ProductVariant::query()
-                ->where('id', $variantId)
-                ->where('product_id', $product->id)
-                ->where('is_active', true)
-                ->firstOrFail();
-
-            $unitPrice = (float) $variant->price;
-            $availableStock = $variant->stock_quantity;
-        }
+        ['unitPrice' => $unitPrice, 'availableStock' => $availableStock] = $this->resolveLockedStockAndPrice(
+            productId: $productId,
+            variantId: $variantId,
+        );
 
         $existing = CartItem::query()
             ->where('cart_id', $cart->id)
-            ->where('product_id', $product->id)
+            ->where('product_id', $productId)
             ->when(
                 $variantId !== null,
                 fn ($q) => $q->where('product_variant_id', $variantId),
                 fn ($q) => $q->whereNull('product_variant_id')
             )
+            ->lockForUpdate()
             ->first();
 
         $newQty = ($existing !== null ? $existing->quantity : 0) + $quantityDelta;
         if ($newQty > $availableStock) {
             throw ValidationException::withMessages([
-                'quantity' => ["Requested quantity exceeds available stock ({$availableStock})."],
+                'quantity' => ["الكمية المطلوبة غير متوفرة حالياً (المتاح: {$availableStock})."],
             ]);
         }
 
@@ -221,11 +223,49 @@ class StorefrontCartController extends Controller
 
         CartItem::query()->create([
             'cart_id' => $cart->id,
-            'product_id' => $product->id,
+            'product_id' => $productId,
             'product_variant_id' => $variantId,
             'quantity' => $newQty,
             'unit_price_snapshot' => $unitPrice,
         ]);
+    }
+
+    /**
+     * Lock the product (and optional variant) rows before validating stock.
+     *
+     * @return array{unitPrice: float, availableStock: int}
+     */
+    private function resolveLockedStockAndPrice(int $productId, ?int $variantId): array
+    {
+        $product = Product::query()
+            ->where('id', $productId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($product->status !== ProductStatus::Active) {
+            throw ValidationException::withMessages([
+                'product_id' => ['عذراً، هذا المنتج غير متوفر حالياً.'],
+            ]);
+        }
+
+        if ($variantId !== null) {
+            $variant = ProductVariant::query()
+                ->where('id', $variantId)
+                ->where('product_id', $product->id)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            return [
+                'unitPrice' => (float) $variant->price,
+                'availableStock' => $variant->stock_quantity,
+            ];
+        }
+
+        return [
+            'unitPrice' => (float) $product->price,
+            'availableStock' => $product->stock_quantity,
+        ];
     }
 
     private function recalculateCart(Cart $cart): Cart

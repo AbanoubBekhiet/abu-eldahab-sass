@@ -29,7 +29,6 @@ const merchantUser: AuthUser = {
     uuid: 'uuid-2',
     slug: 'alkhair',
     app_name: 'متجر الخير',
-    app_name_en: 'Al-Khair',
     status: 'active',
     logo_url: null,
     logo_thumb_url: null,
@@ -105,7 +104,7 @@ describe('Phase 3 Merchant Portal Flows', () => {
 
     renderPage(<MerchantOnboardingPage />, pendingUser);
 
-    const appNameInput = screen.getByLabelText('اسم التطبيق / المتجر (بالعربية)');
+    const appNameInput = screen.getByLabelText('اسم التطبيق / المتجر');
     await user.clear(appNameInput);
     await user.type(appNameInput, 'سوبر ماركت البركة');
 
@@ -147,9 +146,7 @@ describe('Phase 3 Merchant Portal Flows', () => {
             data: [
               {
                 id: 1,
-                parent_id: null,
                 name: 'خضار وفواكه',
-                name_en: 'Produce',
                 slug: 'produce',
                 description: 'طازجة يومياً',
                 image_url: null,
@@ -157,29 +154,11 @@ describe('Phase 3 Merchant Portal Flows', () => {
                 sort_order: 1,
                 is_active: true,
                 products_count: 14,
-                children: [
-                  {
-                    id: 11,
-                    parent_id: 1,
-                    name: 'فواكه موسمية',
-                    name_en: null,
-                    slug: 'seasonal',
-                    description: null,
-                    image_url: null,
-                    image_thumb_url: null,
-                    sort_order: 1,
-                    is_active: true,
-                    products_count: 6,
-                    created_at: null,
-                  },
-                ],
                 created_at: null,
               },
               {
                 id: 2,
-                parent_id: null,
                 name: 'ألبان وأجبان',
-                name_en: 'Dairy',
                 slug: 'dairy',
                 description: null,
                 image_url: null,
@@ -187,7 +166,6 @@ describe('Phase 3 Merchant Portal Flows', () => {
                 sort_order: 2,
                 is_active: true,
                 products_count: 8,
-                children: [],
                 created_at: null,
               },
             ],
@@ -201,7 +179,6 @@ describe('Phase 3 Merchant Portal Flows', () => {
     renderPage(<MerchantCategoriesPage />);
 
     expect(await screen.findByText('خضار وفواكه')).toBeInTheDocument();
-    expect(screen.getByText('فواكه موسمية')).toBeInTheDocument();
     expect(screen.getByText('ألبان وأجبان')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'نقل خضار وفواكه للأسفل' }));
@@ -229,9 +206,7 @@ describe('Phase 3 Merchant Portal Flows', () => {
             data: [
               {
                 id: 1,
-                parent_id: null,
                 name: 'خضار وفواكه',
-                name_en: null,
                 slug: 'produce',
                 description: null,
                 image_url: null,
@@ -254,10 +229,7 @@ describe('Phase 3 Merchant Portal Flows', () => {
                 category_id: 1,
                 category_name: 'خضار وفواكه',
                 name: 'طماطم بلدي',
-                name_en: 'Tomatoes',
                 slug: 'tomatoes',
-                sku: 'TZ-101',
-                barcode: null,
                 description: null,
                 price: 25,
                 compare_at_price: 30,
@@ -289,7 +261,7 @@ describe('Phase 3 Merchant Portal Flows', () => {
 
     expect(await screen.findByText('طماطم بلدي')).toBeInTheDocument();
     expect(screen.getByText('إجمالي الأصناف')).toBeInTheDocument();
-    expect(screen.getByText('TZ-101')).toBeInTheDocument();
+    expect(screen.queryByText('SKU')).not.toBeInTheDocument();
   });
 
   it('opens customer history drawer when clicking order history button', async () => {
@@ -325,7 +297,6 @@ describe('Phase 3 Merchant Portal Flows', () => {
                   city: 'الإسكندرية',
                   area: 'سموحة',
                   street: 'شارع فوزي معاذ',
-                  building: '14',
                   notes: null,
                   is_default: true,
                 },
@@ -337,7 +308,6 @@ describe('Phase 3 Merchant Portal Flows', () => {
                   order_number: 'TZ-4821',
                   status: 'delivered',
                   payment_method: 'cod',
-                  payment_status: 'paid',
                   delivery_slot: 'instant',
                   scheduled_at: null,
                   subtotal: 300,

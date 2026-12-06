@@ -34,6 +34,7 @@ export interface DataTableProps<TData extends RowData> {
   emptyTitle?: string;
   emptySubtitle?: string;
   emptyAction?: ReactNode;
+  enableSorting?: boolean;
 }
 
 export function DataTable<TData extends RowData>({
@@ -45,6 +46,7 @@ export function DataTable<TData extends RowData>({
   emptyTitle,
   emptySubtitle,
   emptyAction,
+  enableSorting = false,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -52,6 +54,7 @@ export function DataTable<TData extends RowData>({
     features: dataTableFeatures,
     data,
     columns,
+    enableSorting,
     state: { sorting },
     onSortingChange: setSorting,
   });

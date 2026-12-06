@@ -50,7 +50,6 @@ class DemoDataSeeder extends Seeder
             ['slug' => 'alkhair-market'],
             [
                 'app_name' => 'سوبر ماركت الخير الطازج',
-                'app_name_en' => 'Al-Khair Fresh Market',
                 'status' => TenantStatus::Active,
                 'primary_color' => '#1B365D',
                 'secondary_color' => '#005A9C',
@@ -117,7 +116,6 @@ class DemoDataSeeder extends Seeder
             ['slug' => 'alnil-store'],
             [
                 'app_name' => 'أسواق النيل المركزية',
-                'app_name_en' => 'Nile Central Market',
                 'status' => TenantStatus::Active,
                 'primary_color' => '#0F766E',
                 'secondary_color' => '#0284C7',
@@ -150,7 +148,6 @@ class DemoDataSeeder extends Seeder
             ['slug' => 'delta-farms'],
             [
                 'app_name' => 'مزارع الدلتا العضوية',
-                'app_name_en' => 'Delta Organic Farms',
                 'status' => TenantStatus::PendingOnboarding,
                 'primary_color' => '#1B365D',
                 'secondary_color' => '#005A9C',
@@ -183,18 +180,6 @@ class DemoDataSeeder extends Seeder
             ['slug' => 'vegetables-fruits'],
             [
                 'name' => 'خضار وفواكه',
-                'name_en' => 'Vegetables & Fruits',
-                'sort_order' => 1,
-                'is_active' => true,
-            ]
-        );
-
-        Category::query()->firstOrCreate(
-            ['slug' => 'fresh-vegetables'],
-            [
-                'parent_id' => $vegCat->id,
-                'name' => 'خضروات طازجة',
-                'name_en' => 'Fresh Vegetables',
                 'sort_order' => 1,
                 'is_active' => true,
             ]
@@ -204,7 +189,6 @@ class DemoDataSeeder extends Seeder
             ['slug' => 'dairy-cheese'],
             [
                 'name' => 'ألبان وأجبان',
-                'name_en' => 'Dairy & Cheese',
                 'sort_order' => 2,
                 'is_active' => true,
             ]
@@ -215,8 +199,6 @@ class DemoDataSeeder extends Seeder
             [
                 'category_id' => $vegCat->id,
                 'name' => 'طماطم بلدي عضوية',
-                'name_en' => 'Organic Baladi Tomatoes',
-                'sku' => 'KH-1042',
                 'description' => 'طماطم بلدي ناضجة تُقطف يومياً من مزارع عضوية معتمدة.',
                 'price' => 24,
                 'compare_at_price' => 30,
@@ -230,11 +212,11 @@ class DemoDataSeeder extends Seeder
 
         ProductVariant::query()->firstOrCreate(
             ['product_id' => $tomato->id, 'label' => '500 جم'],
-            ['label_en' => '500 g', 'price' => 14, 'stock_quantity' => 80, 'is_default' => false, 'sort_order' => 0]
+            ['price' => 14, 'stock_quantity' => 80, 'is_default' => false, 'sort_order' => 0]
         );
         $tomato1Kg = ProductVariant::query()->firstOrCreate(
             ['product_id' => $tomato->id, 'label' => '1 كجم'],
-            ['label_en' => '1 kg', 'price' => 24, 'compare_at_price' => 30, 'stock_quantity' => 140, 'is_default' => true, 'sort_order' => 1]
+            ['price' => 24, 'compare_at_price' => 30, 'stock_quantity' => 140, 'is_default' => true, 'sort_order' => 1]
         );
 
         $milk = Product::query()->firstOrCreate(
@@ -242,8 +224,6 @@ class DemoDataSeeder extends Seeder
             [
                 'category_id' => $dairyCat->id,
                 'name' => 'حليب مزرعة طازج',
-                'name_en' => 'Fresh Farm Milk',
-                'sku' => 'KH-2088',
                 'description' => 'حليب طبيعي كامل الدسم معبأ يومياً.',
                 'price' => 48,
                 'stock_quantity' => 12,
@@ -261,9 +241,6 @@ class DemoDataSeeder extends Seeder
                 'city' => 'الإسكندرية',
                 'area' => 'سموحة',
                 'street' => '14 شارع فوزي معاذ',
-                'building' => '14',
-                'floor' => '4',
-                'apartment' => '8',
                 'is_default' => true,
             ]
         );
@@ -296,7 +273,6 @@ class DemoDataSeeder extends Seeder
                 'product_variant_id' => $tomato1Kg->id,
                 'product_name_snapshot' => $tomato->name,
                 'variant_label_snapshot' => $tomato1Kg->label,
-                'sku_snapshot' => $tomato->sku,
                 'unit_price' => 24,
                 'quantity' => 2,
                 'line_total' => 48,
@@ -305,7 +281,6 @@ class DemoDataSeeder extends Seeder
                 'order_id' => $order->id,
                 'product_id' => $milk->id,
                 'product_name_snapshot' => $milk->name,
-                'sku_snapshot' => $milk->sku,
                 'unit_price' => 48,
                 'quantity' => 1,
                 'line_total' => 48,

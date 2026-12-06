@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RolePermissionSeeder::class,
             PlatformSettingSeeder::class,
             DemoDataSeeder::class,
+            TenantCatalogReportSeeder::class,
         ]);
     }
 }

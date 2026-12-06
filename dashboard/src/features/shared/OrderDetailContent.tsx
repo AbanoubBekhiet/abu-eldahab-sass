@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import type { OrderSummary } from '@/types/api';
-import { ORDER_STATUS_BADGE } from './orderDisplay';
+import { ORDER_STATUS_BADGE, ORDER_STATUS_CLASSES } from './orderDisplay';
 
 interface OrderDetailContentProps {
   order: OrderSummary;
@@ -22,7 +22,10 @@ export function OrderDetailContent({ order, currency = 'ج.م' }: OrderDetailCon
             <span className="font-headline text-title-md text-on-surface tabular-nums">
               #{order.order_number}
             </span>
-            <Badge variant={ORDER_STATUS_BADGE[order.status]}>
+            <Badge
+              variant={ORDER_STATUS_BADGE[order.status]}
+              className={ORDER_STATUS_CLASSES[order.status].badge}
+            >
               {t(`orderStatus.${order.status}`)}
             </Badge>
           </div>
@@ -31,11 +34,8 @@ export function OrderDetailContent({ order, currency = 'ج.م' }: OrderDetailCon
           </span>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Badge variant={order.payment_status === 'paid' ? 'success' : 'neutral'}>
-            {t(`paymentStatus.${order.payment_status}`)}
-          </Badge>
+          <span className="font-label text-label-md text-on-surface">الدفع عند الاستلام</span>
           <span className="font-body text-body-sm text-on-surface-subtle">
-            {t(`paymentMethod.${order.payment_method}`)} •{' '}
             {t(`deliverySlot.${order.delivery_slot}`)}
           </span>
         </div>
@@ -65,7 +65,6 @@ export function OrderDetailContent({ order, currency = 'ج.م' }: OrderDetailCon
                 order.shipping_address.city,
                 order.shipping_address.area,
                 order.shipping_address.street,
-                order.shipping_address.building,
               ]
                 .filter(Boolean)
                 .join(' — ')}

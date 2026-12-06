@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchCart, loginCustomer, syncCart } from '@/api/storefrontApi';
+import { fetchCart, loginCustomer } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -51,20 +51,13 @@ export default function CustomerLoginScreen() {
       await setAuth(auth.user, auth.token);
 
       if (tenantSlug) {
-        const localItems = useCartStore.getState().itemsByTenant[tenantSlug] ?? [];
-        const syncedCart =
-          localItems.length > 0
-            ? await syncCart(
-                localItems.map((item) => ({
-                  product_id: item.product_id,
-                  product_variant_id: item.product_variant_id,
-                  quantity: item.quantity,
-                })),
-              )
-            : await fetchCart();
-
-        replaceFromServer(tenantSlug, syncedCart);
-        queryClient.setQueryData(queryKeys.cart(tenantSlug), syncedCart);
+        queryClient.removeQueries({ queryKey: ['cart'] });
+        queryClient.removeQueries({ queryKey: ['favorites'] });
+        queryClient.removeQueries({ queryKey: ['addresses'] });
+        queryClient.removeQueries({ queryKey: ['orders'] });
+        const dbCart = await fetchCart();
+        replaceFromServer(tenantSlug, dbCart);
+        queryClient.setQueryData(queryKeys.cart(tenantSlug), dbCart);
       }
 
       showToast(`أهلاً بك يا ${auth.user.name}`, 'success');

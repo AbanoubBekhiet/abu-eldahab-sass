@@ -1,31 +1,23 @@
 import { FlashList } from '@shopify/flash-list';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Check, ReceiptText, RotateCcw } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchOrders, reorderOrder } from '@/api/storefrontApi';
-import { AppBadge, type BadgeTone } from '@/components/ui/AppBadge';
+import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
+import { ORDER_STATUS_DISPLAY } from '@/lib/orderStatusDisplay';
 import { queryKeys } from '@/lib/queryKeys';
 import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 import type { OrderStatus, OrderSummary } from '@/types/storefront';
-
-const STATUS_BADGE: Record<OrderStatus, { label: string; tone: BadgeTone }> = {
-  pending: { label: 'قيد المراجعة', tone: 'warning' },
-  confirmed: { label: 'تم التأكيد', tone: 'info' },
-  preparing: { label: 'جاري التجهيز', tone: 'mint' },
-  out_for_delivery: { label: 'في الطريق إليك', tone: 'info' },
-  delivered: { label: 'تم التوصيل', tone: 'success' },
-  cancelled: { label: 'ملغي', tone: 'danger' },
-};
 
 const TRACK_STEPS: { key: OrderStatus; label: string }[] = [
   { key: 'confirmed', label: 'تم التأكيد' },
@@ -53,9 +45,14 @@ export default function OrdersScreen() {
   const [group, setGroup] = useState<'active' | 'past'>('active');
   const [reorderingId, setReorderingId] = useState<number | null>(null);
 
-  const ordersQuery = useQuery({
+  const ordersQuery = useInfiniteQuery({
     queryKey: queryKeys.orders(tenantSlug, group),
-    queryFn: () => fetchOrders(group),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchOrders(group, pageParam),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
     enabled: Boolean(tenantSlug && token),
   });
 
@@ -74,7 +71,10 @@ export default function OrdersScreen() {
     onSettled: () => setReorderingId(null),
   });
 
-  const orders = ordersQuery.data?.data ?? [];
+  const orders = useMemo(
+    () => ordersQuery.data?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [ordersQuery.data],
+  );
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['top']}>
@@ -150,9 +150,22 @@ export default function OrdersScreen() {
           keyExtractor={(item: OrderSummary) => String(item.id)}
           contentContainerStyle={{ padding: 16 }}
           ItemSeparatorComponent={() => <View className="h-3" />}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => {
+            if (ordersQuery.hasNextPage && !ordersQuery.isFetchingNextPage) {
+              void ordersQuery.fetchNextPage();
+            }
+          }}
+          ListFooterComponent={
+            ordersQuery.isFetchingNextPage ? (
+              <View className="py-4 items-center">
+                <ActivityIndicator color={palette.primary} />
+              </View>
+            ) : null
+          }
           refreshControl={
             <RefreshControl
-              refreshing={ordersQuery.isRefetching}
+              refreshing={ordersQuery.isRefetching && !ordersQuery.isFetchingNextPage}
               onRefresh={() => void ordersQuery.refetch()}
               tintColor={palette.primary}
             />
@@ -166,7 +179,7 @@ export default function OrdersScreen() {
             />
           }
           renderItem={({ item }) => {
-            const badge = STATUS_BADGE[item.status];
+            const statusDisplay = ORDER_STATUS_DISPLAY[item.status];
             const activeStep = getStepIndex(item.status);
             return (
               <Pressable
@@ -176,7 +189,11 @@ export default function OrdersScreen() {
                 className="gap-3 rounded-xl border border-outline-subtle bg-surface-card p-4"
               >
                 <View className="flex-row items-center justify-between gap-2">
-                  <AppBadge label={badge.label} tone={badge.tone} />
+                  <AppBadge
+                    label={statusDisplay.label}
+                    badgeClassName={statusDisplay.badgeClassName}
+                    textClassName={statusDisplay.textClassName}
+                  />
                   <View className="items-end">
                     <Text className="font-headline text-base text-on-surface">
                       طلب #{item.order_number}

@@ -33,12 +33,12 @@ export function ProductFormDrawer({
   const queryClient = useQueryClient();
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(product);
 
   useEffect(() => {
     setActiveProduct(product);
-    setPendingFiles([]);
+    setPendingFile(null);
   }, [product, open]);
 
   const defaultCategoryId = categories[0]?.id ?? 0;
@@ -56,9 +56,6 @@ export function ProductFormDrawer({
     defaultValues: {
       category_id: defaultCategoryId,
       name: '',
-      name_en: '',
-      sku: '',
-      barcode: '',
       description: '',
       price: 0,
       compare_at_price: null,
@@ -82,9 +79,6 @@ export function ProductFormDrawer({
       reset({
         category_id: product.category_id,
         name: product.name,
-        name_en: product.name_en ?? '',
-        sku: product.sku ?? '',
-        barcode: product.barcode ?? '',
         description: product.description ?? '',
         price: product.price,
         compare_at_price: product.compare_at_price,
@@ -96,8 +90,6 @@ export function ProductFormDrawer({
         variants: (product.variants ?? []).map((v) => ({
           id: v.id,
           label: v.label,
-          label_en: v.label_en ?? '',
-          sku: v.sku ?? '',
           price: v.price,
           compare_at_price: v.compare_at_price,
           stock_quantity: v.stock_quantity,
@@ -109,9 +101,6 @@ export function ProductFormDrawer({
       reset({
         category_id: defaultCategoryId,
         name: '',
-        name_en: '',
-        sku: '',
-        barcode: '',
         description: '',
         price: 0,
         compare_at_price: null,
@@ -136,8 +125,8 @@ export function ProductFormDrawer({
         return updateProductApi(activeProduct.id, values);
       }
       const created = await createProductApi(values);
-      if (pendingFiles.length > 0) {
-        return uploadProductMediaApi(created.id, pendingFiles);
+      if (pendingFile) {
+        return uploadProductMediaApi(created.id, pendingFile);
       }
       return created;
     },
@@ -156,8 +145,8 @@ export function ProductFormDrawer({
   });
 
   const uploadMediaMutation = useMutation({
-    mutationFn: ({ productId, files }: { productId: number; files: File[] }) =>
-      uploadProductMediaApi(productId, files),
+    mutationFn: ({ productId, file }: { productId: number; file: File }) =>
+      uploadProductMediaApi(productId, file),
     onSuccess: (updated) => {
       setActiveProduct(updated);
       invalidateProducts();
@@ -201,25 +190,26 @@ export function ProductFormDrawer({
         className="flex flex-col gap-5"
         noValidate
       >
-        {/* Images Gallery */}
+        {/* Single Product Image */}
         <div className="flex flex-col gap-2 p-3.5 rounded-md bg-surface border border-outline-subtle">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-label text-label-md text-on-surface">صور المنتج (حتى 8 صور)</span>
+            <span className="font-label text-label-md text-on-surface">
+              صورة المنتج (صورة واحدة)
+            </span>
             <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary text-on-secondary font-label text-label-sm cursor-pointer">
               <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>رفع صور</span>
+              <span>{activeProduct?.images[0] || pendingFile ? 'تغيير الصورة' : 'رفع صورة'}</span>
               <input
                 type="file"
-                multiple
                 accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
                 onChange={(e) => {
-                  const files = Array.from(e.target.files ?? []);
-                  if (files.length === 0) return;
+                  const file = e.target.files?.[0];
+                  if (!file) return;
                   if (activeProduct) {
-                    uploadMediaMutation.mutate({ productId: activeProduct.id, files });
+                    uploadMediaMutation.mutate({ productId: activeProduct.id, file });
                   } else {
-                    setPendingFiles((prev) => [...prev, ...files].slice(0, 8));
+                    setPendingFile(file);
                   }
                   e.target.value = '';
                 }}
@@ -227,15 +217,14 @@ export function ProductFormDrawer({
             </label>
           </div>
 
-          {activeProduct && activeProduct.images.length > 0 ? (
-            <div className="flex items-center gap-2.5 flex-wrap pt-1">
-              {activeProduct.images.map((img) => (
-                <div
-                  key={img.id}
-                  className="relative w-16 h-16 rounded-md overflow-hidden border border-outline-subtle group"
-                >
+          {(() => {
+            const firstImage = activeProduct?.images[0];
+            if (!activeProduct || !firstImage) return null;
+            return (
+              <div className="flex items-center gap-2.5 pt-1">
+                <div className="relative w-20 h-20 rounded-md overflow-hidden border border-outline-subtle">
                   <img
-                    src={img.thumb_url || img.url}
+                    src={firstImage.thumb_url || firstImage.url}
                     alt={activeProduct.name}
                     loading="lazy"
                     decoding="async"
@@ -248,7 +237,7 @@ export function ProductFormDrawer({
                     onClick={() =>
                       deleteMediaMutation.mutate({
                         productId: activeProduct.id,
-                        mediaId: img.id,
+                        mediaId: firstImage.id,
                       })
                     }
                     className="absolute top-1 end-1 w-6 h-6 rounded bg-error text-on-error flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer"
@@ -256,28 +245,23 @@ export function ProductFormDrawer({
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
-              ))}
-            </div>
-          ) : null}
+              </div>
+            );
+          })()}
 
-          {!activeProduct && pendingFiles.length > 0 ? (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {pendingFiles.map((file, idx) => (
-                <div
-                  key={`${file.name}-${idx}`}
-                  className="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-ice-surface text-on-ice-surface font-body text-body-sm"
+          {!activeProduct && pendingFile ? (
+            <div className="flex items-center gap-2 pt-1">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm bg-ice-surface text-on-ice-surface font-body text-body-sm">
+                <span className="truncate max-w-44">{pendingFile.name}</span>
+                <button
+                  type="button"
+                  aria-label="إزالة الصورة"
+                  onClick={() => setPendingFile(null)}
+                  className="text-error cursor-pointer"
                 >
-                  <span className="truncate max-w-36">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label="إزالة الصورة"
-                    onClick={() => setPendingFiles((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-error cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           ) : null}
         </div>
@@ -315,19 +299,10 @@ export function ProductFormDrawer({
         </div>
 
         <Input
-          label="اسم المنتج (بالعربية)"
+          label="اسم المنتج"
           placeholder="مثال: طماطم بلدي طازجة"
           error={errors.name?.message}
           {...register('name')}
-        />
-
-        <Input
-          label="الاسم بالإنجليزية (اختياري)"
-          dir="ltr"
-          className="text-start"
-          placeholder="Fresh Local Tomatoes"
-          error={errors.name_en?.message}
-          {...register('name_en')}
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -378,24 +353,6 @@ export function ProductFormDrawer({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
-            label="رمز SKU (اختياري)"
-            dir="ltr"
-            className="text-start tabular-nums"
-            placeholder="SKU-1001"
-            error={errors.sku?.message}
-            {...register('sku')}
-          />
-          <Input
-            label="الباركود (اختياري)"
-            dir="ltr"
-            className="text-start tabular-nums"
-            error={errors.barcode?.message}
-            {...register('barcode')}
-          />
-        </div>
-
         <Textarea
           label="وصف المنتج (اختياري)"
           rows={3}
@@ -432,8 +389,6 @@ export function ProductFormDrawer({
               onClick={() =>
                 append({
                   label: '',
-                  label_en: '',
-                  sku: '',
                   price: watch('price') || 0,
                   compare_at_price: null,
                   stock_quantity: watch('stock_quantity') || 10,

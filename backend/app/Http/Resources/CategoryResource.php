@@ -19,9 +19,7 @@ class CategoryResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'parent_id' => $this->parent_id,
             'name' => $this->name,
-            'name_en' => $this->name_en,
             'slug' => $this->slug,
             'description' => $this->description,
             'image_url' => MediaUrl::fromMedia($image, $request),
@@ -29,7 +27,6 @@ class CategoryResource extends JsonResource
             'sort_order' => $this->sort_order,
             'is_active' => $this->is_active,
             'products_count' => $this->whenCounted('products', fn (): int => (int) $this->products_count),
-            'children' => CategoryResource::collection($this->whenLoaded('children')),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

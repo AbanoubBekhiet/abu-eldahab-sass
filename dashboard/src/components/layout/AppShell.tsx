@@ -122,6 +122,7 @@ export function AppShell({
         '/merchant/notifications',
       ),
     enabled: canFetchMerchantNotifs,
+    refetchInterval: 30_000,
   });
 
   const markAllRead = useMutation({

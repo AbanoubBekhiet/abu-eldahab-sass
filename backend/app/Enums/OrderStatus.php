@@ -19,8 +19,8 @@ enum OrderStatus: string
     public function allowedTransitions(): array
     {
         return match ($this) {
-            self::Pending => [self::Confirmed, self::Preparing, self::Cancelled],
-            self::Confirmed => [self::Preparing, self::OutForDelivery, self::Cancelled],
+            self::Pending => [self::Confirmed, self::Preparing, self::OutForDelivery, self::Delivered, self::Cancelled],
+            self::Confirmed => [self::Preparing, self::OutForDelivery, self::Delivered, self::Cancelled],
             self::Preparing => [self::OutForDelivery, self::Delivered, self::Cancelled],
             self::OutForDelivery => [self::Delivered, self::Cancelled],
             self::Delivered, self::Cancelled => [],

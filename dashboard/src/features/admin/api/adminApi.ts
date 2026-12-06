@@ -61,7 +61,6 @@ export async function createAdminTenantApi(values: CreateTenantFormValues): Prom
     method: 'POST',
     body: {
       app_name: values.app_name,
-      app_name_en: values.app_name_en || null,
       slug: values.slug || null,
       admin_name: values.admin_name,
       admin_email: values.admin_email,

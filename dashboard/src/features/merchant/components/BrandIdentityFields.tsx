@@ -165,24 +165,6 @@ export function SocialLinksSection({
           error={socialErrors?.tiktok?.message}
           {...register('social_links.tiktok')}
         />
-        <Input
-          label="منصة إكس (X)"
-          type="url"
-          dir="ltr"
-          className="text-start"
-          placeholder="https://x.com/yourstore"
-          error={socialErrors?.x?.message}
-          {...register('social_links.x')}
-        />
-        <Input
-          label="الموقع الإلكتروني"
-          type="url"
-          dir="ltr"
-          className="text-start md:col-span-2"
-          placeholder="https://yourstore.com"
-          error={socialErrors?.website?.message}
-          {...register('social_links.website')}
-        />
       </div>
     </div>
   );

@@ -4,7 +4,6 @@ const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
 
 export const createTenantSchema = z.object({
   app_name: z.string().trim().min(2, 'اسم المتجر مطلوب (حرفان على الأقل)').max(120),
-  app_name_en: z.string().trim().max(120).optional().or(z.literal('')),
   slug: z
     .string()
     .trim()

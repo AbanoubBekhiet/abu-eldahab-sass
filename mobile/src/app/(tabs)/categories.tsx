@@ -16,7 +16,6 @@ import { fetchCategories, fetchProducts } from '@/api/storefrontApi';
 import { AppImage } from '@/components/ui/AppImage';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '@/components/ui/StateViews';
-import { useCartActions } from '@/hooks/useCartActions';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
@@ -36,7 +35,6 @@ export default function CategoriesScreen() {
   const palette = useBrandTheme();
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
   const currency = useSessionStore((s) => s.tenantConfig?.currency) ?? 'ج.م';
-  const { addItemToCart, busyKey } = useCartActions();
 
   const paramParentId =
     categoryId && !Number.isNaN(Number(categoryId)) && Number(categoryId) > 0
@@ -45,13 +43,10 @@ export default function CategoriesScreen() {
   const currentParamKey = categoryId ?? '';
   const [selection, setSelection] = useState<{
     paramKey: string;
-    parentId: number | null;
-    childId: number | null;
+    categoryId: number | null;
   } | null>(null);
-  const selectedParentId =
-    selection && selection.paramKey === currentParamKey ? selection.parentId : paramParentId;
-  const selectedChildId =
-    selection && selection.paramKey === currentParamKey ? selection.childId : null;
+  const selectedCategoryId =
+    selection && selection.paramKey === currentParamKey ? selection.categoryId : paramParentId;
   const [sort, setSort] = useState<SortOption>('newest');
 
   const categoriesQuery = useQuery({
@@ -65,12 +60,12 @@ export default function CategoriesScreen() {
     [categoriesQuery.data],
   );
 
-  const activeParent = useMemo(
-    () => categories.find((cat) => cat.id === selectedParentId) ?? null,
-    [categories, selectedParentId],
+  const activeCategory = useMemo(
+    () => categories.find((cat) => cat.id === selectedCategoryId) ?? null,
+    [categories, selectedCategoryId],
   );
 
-  const effectiveCategoryId = selectedChildId ?? selectedParentId ?? undefined;
+  const effectiveCategoryId = selectedCategoryId ?? undefined;
 
   const productsQuery = useInfiniteQuery({
     queryKey: queryKeys.products(tenantSlug, {
@@ -93,33 +88,14 @@ export default function CategoriesScreen() {
     [productsQuery.data],
   );
 
-  const handleQuickAdd = (product: ProductItem) => {
-    const defaultVariant =
-      product.variants?.find((v) => v.is_default && v.is_active) ??
-      product.variants?.find((v) => v.is_active) ??
-      null;
-    const price = defaultVariant ? Number(defaultVariant.price) : Number(product.price);
-    void addItemToCart({
-      product_id: product.id,
-      product_variant_id: defaultVariant?.id ?? null,
-      name: product.name,
-      variant_label: defaultVariant?.label ?? null,
-      image_url: product.images[0]?.thumb_url ?? product.images[0]?.url ?? null,
-      unit_price: price,
-      quantity: 1,
-    });
-  };
-
   const renderHeader = () => (
     <View className="gap-4 pb-4">
       {/* 3-Column Category Grid */}
       <View className="gap-2">
         <View className="flex-row items-center justify-between">
-          {selectedParentId !== null ? (
+          {selectedCategoryId !== null ? (
             <Pressable
-              onPress={() =>
-                setSelection({ paramKey: currentParamKey, parentId: null, childId: null })
-              }
+              onPress={() => setSelection({ paramKey: currentParamKey, categoryId: null })}
               accessibilityRole="button"
               className="min-h-[44px] justify-center px-2"
             >
@@ -134,15 +110,14 @@ export default function CategoriesScreen() {
         {categories.length > 0 ? (
           <View className="flex-row flex-wrap gap-2">
             {categories.map((cat) => {
-              const selected = cat.id === selectedParentId;
+              const selected = cat.id === selectedCategoryId;
               return (
                 <Pressable
                   key={cat.id}
                   onPress={() =>
                     setSelection({
                       paramKey: currentParamKey,
-                      parentId: selected ? null : cat.id,
-                      childId: null,
+                      categoryId: selected ? null : cat.id,
                     })
                   }
                   accessibilityRole="button"
@@ -157,6 +132,7 @@ export default function CategoriesScreen() {
                   <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-ice-surface">
                     <AppImage
                       uri={cat.image_thumb_url ?? cat.image_url}
+                      fallbackToStoreLogo
                       fallback={<LayoutGrid size={18} color={palette.primary} />}
                     />
                   </View>
@@ -175,68 +151,6 @@ export default function CategoriesScreen() {
           </View>
         ) : null}
       </View>
-
-      {/* Subcategory Chips */}
-      {activeParent?.children && activeParent.children.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-          <Pressable
-            onPress={() =>
-              setSelection({
-                paramKey: currentParamKey,
-                parentId: selectedParentId,
-                childId: null,
-              })
-            }
-            accessibilityRole="button"
-            className={[
-              'min-h-[44px] items-center justify-center rounded-full border px-4',
-              selectedChildId === null
-                ? 'border-primary bg-primary'
-                : 'border-outline-subtle bg-surface-card',
-            ].join(' ')}
-          >
-            <Text
-              className={[
-                'font-label text-xs',
-                selectedChildId === null ? 'text-on-primary' : 'text-on-surface',
-              ].join(' ')}
-            >
-              الكل في {activeParent.name}
-            </Text>
-          </Pressable>
-          {activeParent.children.map((sub) => {
-            const active = selectedChildId === sub.id;
-            return (
-              <Pressable
-                key={sub.id}
-                onPress={() =>
-                  setSelection({
-                    paramKey: currentParamKey,
-                    parentId: selectedParentId,
-                    childId: active ? null : sub.id,
-                  })
-                }
-                accessibilityRole="button"
-                className={[
-                  'min-h-[44px] items-center justify-center rounded-full border px-4',
-                  active
-                    ? 'border-primary bg-primary'
-                    : 'border-outline-subtle bg-surface-card',
-                ].join(' ')}
-              >
-                <Text
-                  className={[
-                    'font-label text-xs',
-                    active ? 'text-on-primary' : 'text-on-surface',
-                  ].join(' ')}
-                >
-                  {sub.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
 
       {/* Sort Bar */}
       <View className="flex-row items-center justify-between gap-2">
@@ -270,7 +184,7 @@ export default function CategoriesScreen() {
         </View>
 
         <Text className="font-headline text-sm text-on-surface">
-          {activeParent ? activeParent.name : 'كل المنتجات'}
+          {activeCategory ? activeCategory.name : 'كل المنتجات'}
         </Text>
       </View>
     </View>
@@ -304,9 +218,7 @@ export default function CategoriesScreen() {
               title="لا توجد منتجات في هذا القسم"
               description="جرب اختيار قسم آخر أو عرض كل الأقسام."
               actionLabel="عرض كل المنتجات"
-              onAction={() =>
-                setSelection({ paramKey: currentParamKey, parentId: null, childId: null })
-              }
+              onAction={() => setSelection({ paramKey: currentParamKey, categoryId: null })}
             />
           }
           ListFooterComponent={
@@ -338,8 +250,6 @@ export default function CategoriesScreen() {
                 product={item}
                 currency={currency}
                 onPress={() => router.push(`/product/${item.id}`)}
-                onQuickAdd={() => handleQuickAdd(item)}
-                adding={busyKey?.startsWith(`${item.id}:`) ?? false}
               />
             </View>
           )}

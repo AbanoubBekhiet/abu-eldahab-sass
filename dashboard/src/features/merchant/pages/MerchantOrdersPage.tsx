@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
 import {
-  Badge,
   Button,
   Card,
   ConfirmDialog,
   DataTable,
   Drawer,
   ErrorState,
+  InfiniteScrollSentinel,
   Select,
   TableSkeleton,
   Textarea,
@@ -18,12 +18,12 @@ import {
 } from '@/components/ui';
 import { useAuthMe } from '@/features/auth/hooks/useAuth';
 import { OrderDetailContent } from '@/features/shared/OrderDetailContent';
-import { ORDER_STATUS_BADGE, ORDER_TRANSITIONS } from '@/features/shared/orderDisplay';
+import { ORDER_STATUS_CLASSES, ORDER_TRANSITIONS } from '@/features/shared/orderDisplay';
 import { ApiError } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import { useUiStore } from '@/stores/uiStore';
-import type { OrderStatus, OrderSummary, PaymentStatus } from '@/types/api';
+import type { OrderStatus, OrderSummary } from '@/types/api';
 import {
   fetchMerchantOrderDetailApi,
   fetchMerchantOrdersApi,
@@ -47,22 +47,18 @@ export function MerchantOrdersPage() {
   const { data: user } = useAuthMe();
   const currency = user?.tenant?.currency ?? 'ج.م';
 
-  const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState('all');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [transitionNote, setTransitionNote] = useState('');
   const [cancelDialogOrder, setCancelDialogOrder] = useState<OrderSummary | null>(null);
 
   const queryParams = useMemo(
     () => ({
-      page,
       search: search.trim() || undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
-      payment_status: paymentStatusFilter !== 'all' ? paymentStatusFilter : undefined,
     }),
-    [page, search, statusFilter, paymentStatusFilter],
+    [search, statusFilter],
   );
 
   const {
@@ -70,9 +66,17 @@ export function MerchantOrdersPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.merchant.orders(queryParams),
-    queryFn: () => fetchMerchantOrdersApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchMerchantOrdersApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const {
@@ -90,19 +94,16 @@ export function MerchantOrdersPage() {
     mutationFn: ({
       orderId,
       status,
-      paymentStatus,
       note,
       cancellationReason,
     }: {
       orderId: number;
       status: OrderStatus;
-      paymentStatus?: PaymentStatus;
       note?: string;
       cancellationReason?: string;
     }) =>
       updateOrderStatusApi(orderId, {
         status,
-        payment_status: paymentStatus,
         note: note || null,
         cancellation_reason: cancellationReason || null,
       }),
@@ -123,8 +124,11 @@ export function MerchantOrdersPage() {
     },
   });
 
-  const orders = ordersRes?.data ?? [];
-  const meta = ordersRes?.meta;
+  const orders = useMemo(
+    () => ordersRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [ordersRes],
+  );
+  const meta = ordersRes?.pages[0]?.meta;
   const counts = meta?.counts;
 
   const columns: DataTableColumnDef<OrderSummary>[] = [
@@ -170,22 +174,42 @@ export function MerchantOrdersPage() {
       ),
     },
     {
-      accessorKey: 'payment_status',
-      header: 'حالة الدفع',
-      cell: ({ row }) => (
-        <Badge variant={row.original.payment_status === 'paid' ? 'success' : 'neutral'}>
-          {t(`paymentStatus.${row.original.payment_status}`)}
-        </Badge>
-      ),
-    },
-    {
       accessorKey: 'status',
       header: 'حالة الطلب',
-      cell: ({ row }) => (
-        <Badge variant={ORDER_STATUS_BADGE[row.original.status]}>
-          {t(`orderStatus.${row.original.status}`)}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const order = row.original;
+        const allowedNext = ORDER_TRANSITIONS[order.status] ?? [];
+        const options = [order.status, ...allowedNext].map((statusKey) => ({
+          value: statusKey,
+          label: t(`orderStatus.${statusKey}`),
+        }));
+        const isTerminal = allowedNext.length === 0;
+        const isUpdatingRow =
+          updateStatusMutation.isPending && updateStatusMutation.variables?.orderId === order.id;
+
+        return (
+          <Select
+            ariaLabel={`حالة الطلب #${order.order_number}`}
+            value={order.status}
+            disabled={isTerminal || isUpdatingRow}
+            className="w-40"
+            triggerClassName={ORDER_STATUS_CLASSES[order.status].selectTrigger}
+            options={options}
+            onValueChange={(nextVal) => {
+              const nextStatus = nextVal as OrderStatus;
+              if (nextStatus === order.status) return;
+              if (nextStatus === 'cancelled') {
+                setCancelDialogOrder(order);
+                return;
+              }
+              updateStatusMutation.mutate({
+                orderId: order.id,
+                status: nextStatus,
+              });
+            }}
+          />
+        );
+      },
     },
     {
       id: 'actions',
@@ -217,7 +241,6 @@ export function MerchantOrdersPage() {
       searchValue={search}
       onSearchChange={(val) => {
         setSearch(val);
-        setPage(1);
       }}
       searchPlaceholder="ابحث برقم الطلب أو اسم العميل أو الهاتف..."
     >
@@ -237,7 +260,6 @@ export function MerchantOrdersPage() {
                   type="button"
                   onClick={() => {
                     setStatusFilter(pill.value);
-                    setPage(1);
                   }}
                   className={`px-4 py-1.5 rounded-full font-label text-label-md transition-colors duration-state-change cursor-pointer ${
                     isSelected
@@ -251,22 +273,6 @@ export function MerchantOrdersPage() {
               );
             })}
           </div>
-
-          <Select
-            ariaLabel="تصفية حسب حالة الدفع"
-            value={paymentStatusFilter}
-            onValueChange={(val) => {
-              setPaymentStatusFilter(val);
-              setPage(1);
-            }}
-            className="w-44"
-            options={[
-              { value: 'all', label: 'كل حالات الدفع' },
-              { value: 'unpaid', label: t('paymentStatus.unpaid') },
-              { value: 'paid', label: t('paymentStatus.paid') },
-              { value: 'refunded', label: t('paymentStatus.refunded') },
-            ]}
-          />
         </section>
 
         {/* Orders Table */}
@@ -281,33 +287,13 @@ export function MerchantOrdersPage() {
             emptySubtitle="ستظهر الطلبات الجديدة هنا فور قيام العملاء بالشراء من تطبيق المتجر."
           />
 
-          {meta && meta.last_page > 1 ? (
-            <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-              <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-                صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  {t('common.prevPage')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= meta.last_page}
-                  onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-                >
-                  {t('common.nextPage')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          <InfiniteScrollSentinel
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => void fetchNextPage()}
+            totalLoaded={orders.length}
+            totalCount={meta?.total}
+          />
         </Card>
       </div>
 

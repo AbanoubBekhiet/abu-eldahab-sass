@@ -5,6 +5,8 @@ export type BadgeTone = 'info' | 'mint' | 'success' | 'warning' | 'danger' | 'ne
 interface AppBadgeProps {
   label: string;
   tone?: BadgeTone;
+  badgeClassName?: string;
+  textClassName?: string;
 }
 
 const BADGE_CLASSES: Record<BadgeTone, { box: string; text: string }> = {
@@ -16,11 +18,22 @@ const BADGE_CLASSES: Record<BadgeTone, { box: string; text: string }> = {
   neutral: { box: 'bg-surface-subtle border-outline-subtle', text: 'text-on-surface-muted' },
 };
 
-export function AppBadge({ label, tone = 'neutral' }: AppBadgeProps) {
+export function AppBadge({
+  label,
+  tone = 'neutral',
+  badgeClassName,
+  textClassName,
+}: AppBadgeProps) {
   const styles = BADGE_CLASSES[tone];
   return (
-    <View className={['self-start rounded-full border px-2.5 py-1', styles.box].join(' ')}>
-      <Text className={['font-label text-xs', styles.text].join(' ')}>{label}</Text>
+    <View
+      className={['self-start rounded-full border px-2.5 py-1', badgeClassName ?? styles.box].join(
+        ' ',
+      )}
+    >
+      <Text className={['font-label text-xs', textClassName ?? styles.text].join(' ')}>
+        {label}
+      </Text>
     </View>
   );
 }

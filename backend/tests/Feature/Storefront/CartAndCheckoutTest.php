@@ -125,3 +125,65 @@ it('creates an order atomically from cart, decrements stock, dispatches notifica
         'status' => OrderStatus::Pending->value,
     ])->assertStatus(422);
 });
+
+it('enforces stock limits during cart updates and prevents two buyers purchasing the last unit', function (): void {
+    Queue::fake();
+
+    $tenant = Tenant::factory()->create(['slug' => 'last-unit-mart']);
+    $buyerA = User::factory()->create(['tenant_id' => $tenant->id]);
+    $buyerA->assignRole(UserRole::Customer->value);
+    $buyerB = User::factory()->create(['tenant_id' => $tenant->id]);
+    $buyerB->assignRole(UserRole::Customer->value);
+
+    $addressA = CustomerAddress::factory()->create(['tenant_id' => $tenant->id, 'user_id' => $buyerA->id]);
+    $addressB = CustomerAddress::factory()->create(['tenant_id' => $tenant->id, 'user_id' => $buyerB->id]);
+
+    $category = Category::factory()->create(['tenant_id' => $tenant->id]);
+    $product = Product::factory()->create([
+        'tenant_id' => $tenant->id,
+        'category_id' => $category->id,
+        'price' => 100,
+        'stock_quantity' => 1,
+        'status' => ProductStatus::Active,
+    ]);
+
+    Sanctum::actingAs($buyerA);
+    $cartARes = $this->postJson('/api/v1/storefront/cart/items', [
+        'product_id' => $product->id,
+        'quantity' => 1,
+    ], ['X-Tenant-Slug' => 'last-unit-mart'])->assertOk();
+    $cartItemAId = $cartARes->json('data.items.0.id');
+
+    // Updating cart quantity past available stock fails with 422
+    $this->patchJson("/api/v1/storefront/cart/items/{$cartItemAId}", [
+        'quantity' => 2,
+    ], ['X-Tenant-Slug' => 'last-unit-mart'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['quantity']);
+
+    // Buyer B also puts the last unit in cart before checkout
+    Sanctum::actingAs($buyerB);
+    $this->postJson('/api/v1/storefront/cart/items', [
+        'product_id' => $product->id,
+        'quantity' => 1,
+    ], ['X-Tenant-Slug' => 'last-unit-mart'])->assertOk();
+
+    // Buyer A checks out first -> succeeds and marks product out of stock
+    Sanctum::actingAs($buyerA);
+    $this->postJson('/api/v1/storefront/checkout', [
+        'address_id' => $addressA->id,
+        'delivery_slot' => 'instant',
+        'payment_method' => 'cod',
+    ], ['X-Tenant-Slug' => 'last-unit-mart'])->assertCreated();
+
+    expect($product->fresh()->stock_quantity)->toBe(0)
+        ->and($product->fresh()->status)->toBe(ProductStatus::OutOfStock);
+
+    // Buyer B checkout must fail because no stock remains
+    Sanctum::actingAs($buyerB);
+    $this->postJson('/api/v1/storefront/checkout', [
+        'address_id' => $addressB->id,
+        'delivery_slot' => 'instant',
+        'payment_method' => 'cod',
+    ], ['X-Tenant-Slug' => 'last-unit-mart'])->assertStatus(422);
+});

@@ -29,7 +29,7 @@ class MerchantOnboardingController extends Controller
         DB::transaction(function () use ($tenant, $validated, $request): void {
             $tenant->update([
                 'app_name' => $validated['app_name'],
-                'app_name_en' => $validated['app_name_en'] ?? $tenant->app_name_en,
+                'app_name_en' => null,
                 'primary_color' => $validated['primary_color'],
                 'secondary_color' => $validated['secondary_color'],
                 'accent_color' => $validated['accent_color'],

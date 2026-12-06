@@ -22,8 +22,18 @@ class StoreStaffRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:191', Rule::unique('users', 'email')],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30', Rule::unique('users', 'phone')->whereNull('deleted_at')],
             'password' => ['required', 'string', 'min:8', 'max:100'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'phone.unique' => 'رقم الهاتف مسجل بالفعل.',
         ];
     }
 }

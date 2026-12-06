@@ -8,11 +8,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Storefront\LoginCustomerRequest;
 use App\Http\Requests\Storefront\RegisterCustomerRequest;
 use App\Http\Resources\AuthUserResource;
+use App\Models\CustomerAddress;
+use App\Models\StoreNotification;
 use App\Models\User;
 use App\Services\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -24,16 +27,45 @@ class StorefrontAuthController extends Controller
         $tenantId = TenantContext::current()->id();
         $validated = $request->validated();
 
-        $user = User::query()->create([
-            'tenant_id' => $tenantId,
-            'name' => $validated['name'],
-            'phone' => $validated['phone'],
-            'email' => $validated['email'] ?? null,
-            'password' => $validated['password'],
-            'status' => UserStatus::Active,
-            'locale' => $validated['locale'] ?? 'ar',
-        ]);
-        $user->assignRole(UserRole::Customer->value);
+        $user = DB::transaction(function () use ($tenantId, $validated): User {
+            $user = User::query()->create([
+                'tenant_id' => $tenantId,
+                'name' => $validated['name'],
+                'phone' => $validated['phone'],
+                'email' => $validated['email'] ?? null,
+                'password' => $validated['password'],
+                'status' => UserStatus::Active,
+                'locale' => 'ar',
+            ]);
+            $user->assignRole(UserRole::Customer->value);
+
+            CustomerAddress::query()->create([
+                'tenant_id' => $tenantId,
+                'user_id' => $user->id,
+                'label' => $validated['label'] ?? 'المنزل',
+                'area' => $validated['area'],
+                'street' => $validated['street'],
+                'landmark' => $validated['landmark'] ?? null,
+                'latitude' => (float) $validated['latitude'],
+                'longitude' => (float) $validated['longitude'],
+                'is_default' => true,
+            ]);
+
+            StoreNotification::query()->create([
+                'tenant_id' => $tenantId,
+                'user_id' => null,
+                'type' => 'customer_registered',
+                'title' => 'تسجيل عميل جديد',
+                'body' => "قام {$user->name} ({$user->phone}) بالتسجيل في متجرك.",
+                'data' => [
+                    'customer_id' => $user->id,
+                    'customer_name' => $user->name,
+                    'customer_phone' => $user->phone,
+                ],
+            ]);
+
+            return $user;
+        });
 
         $token = $user->createToken('mobile-app', ['storefront'])->plainTextToken;
 
@@ -65,7 +97,7 @@ class StorefrontAuthController extends Controller
         }
 
         if (! $user->isActive()) {
-            return response()->json(['message' => 'Your account is suspended.'], 403);
+            return response()->json(['message' => 'تم إيقاف حسابك. يرجى التواصل مع إدارة المتجر.'], 403);
         }
 
         $token = $user->createToken($validated['device_name'] ?? 'mobile-app', ['storefront'])->plainTextToken;
@@ -110,7 +142,7 @@ class StorefrontAuthController extends Controller
                 'sometimes',
                 'string',
                 'max:30',
-                Rule::unique('users', 'phone')->where('tenant_id', $tenantId)->ignore($user->id),
+                Rule::unique('users', 'phone')->whereNull('deleted_at')->ignore($user->id),
             ],
             'email' => [
                 'nullable',
@@ -118,7 +150,9 @@ class StorefrontAuthController extends Controller
                 'max:191',
                 Rule::unique('users', 'email')->where('tenant_id', $tenantId)->ignore($user->id),
             ],
-            'locale' => ['sometimes', 'in:ar,en'],
+            'locale' => ['sometimes', 'in:ar'],
+        ], [
+            'phone.unique' => 'رقم الهاتف مسجل بالفعل.',
         ]);
 
         $user->update($validated);

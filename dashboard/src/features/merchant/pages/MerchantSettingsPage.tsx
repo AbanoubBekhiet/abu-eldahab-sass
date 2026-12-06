@@ -23,7 +23,6 @@ import { settingsSchema, type SettingsFormValues } from '../schemas/merchantSche
 function mapTenantToForm(tenant: TenantConfig): SettingsFormValues {
   return {
     app_name: tenant.app_name ?? '',
-    app_name_en: tenant.app_name_en ?? '',
     primary_color: tenant.colors.primary ?? '#1B365D',
     secondary_color: tenant.colors.secondary ?? '#005A9C',
     accent_color: tenant.colors.accent ?? '#60C1E5',
@@ -33,7 +32,6 @@ function mapTenantToForm(tenant: TenantConfig): SettingsFormValues {
     address: tenant.contact.address ?? '',
     delivery_area: tenant.contact.delivery_area ?? '',
     description: tenant.description ?? '',
-    currency: tenant.currency ?? 'ج.م',
     delivery_fee: tenant.delivery_fee ?? 0,
     free_delivery_threshold: tenant.free_delivery_threshold ?? null,
     opening_time: tenant.opening_time ?? '',
@@ -42,8 +40,6 @@ function mapTenantToForm(tenant: TenantConfig): SettingsFormValues {
       facebook: tenant.contact.social_links?.facebook ?? '',
       instagram: tenant.contact.social_links?.instagram ?? '',
       tiktok: tenant.contact.social_links?.tiktok ?? '',
-      x: tenant.contact.social_links?.x ?? '',
-      website: tenant.contact.social_links?.website ?? '',
     },
   };
 }
@@ -74,7 +70,6 @@ export function MerchantSettingsPage() {
     resolver: zodResolver(settingsSchema),
     defaultValues: {
       app_name: '',
-      app_name_en: '',
       primary_color: '#1B365D',
       secondary_color: '#005A9C',
       accent_color: '#60C1E5',
@@ -84,12 +79,11 @@ export function MerchantSettingsPage() {
       address: '',
       delivery_area: '',
       description: '',
-      currency: 'ج.م',
       delivery_fee: 0,
       free_delivery_threshold: null,
       opening_time: '',
       closing_time: '',
-      social_links: { facebook: '', instagram: '', tiktok: '', x: '', website: '' },
+      social_links: { facebook: '', instagram: '', tiktok: '' },
     },
   });
 
@@ -132,7 +126,6 @@ export function MerchantSettingsPage() {
   });
 
   const appName = watch('app_name');
-  const appNameEn = watch('app_name_en');
   const phone = watch('phone');
   const whatsapp = watch('whatsapp');
   const deliveryArea = watch('delivery_area');
@@ -172,16 +165,9 @@ export function MerchantSettingsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
-                label="اسم المتجر (بالعربية)"
+                label="اسم المتجر"
                 error={errors.app_name?.message}
                 {...register('app_name')}
-              />
-              <Input
-                label="الاسم بالإنجليزية"
-                dir="ltr"
-                className="text-start"
-                error={errors.app_name_en?.message}
-                {...register('app_name_en')}
               />
               <Input
                 label="رقم التواصل المباشر"
@@ -241,13 +227,7 @@ export function MerchantSettingsPage() {
               <h3 className="font-headline text-title-md text-on-surface">
                 ساعات العمل ورسوم التوصيل
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Input
-                  label="العملة"
-                  placeholder="ج.م"
-                  error={errors.currency?.message}
-                  {...register('currency')}
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input
                   label="رسوم التوصيل"
                   type="number"
@@ -296,7 +276,6 @@ export function MerchantSettingsPage() {
           <div className="lg:col-span-4 lg:sticky lg:top-24">
             <MobileBrandPreview
               appName={appName}
-              appNameEn={appNameEn ?? ''}
               phone={phone}
               whatsapp={whatsapp ?? ''}
               deliveryArea={deliveryArea ?? ''}

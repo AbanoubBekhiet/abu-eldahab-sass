@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Store } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
@@ -34,9 +34,14 @@ export default function StoreEntryScreen() {
   const token = useSessionStore((s) => s.token);
   const setTenantSlug = useSessionStore((s) => s.setTenantSlug);
   const setTenantConfig = useSessionStore((s) => s.setTenantConfig);
+  const clearTenantSuspended = useSessionStore((s) => s.clearTenantSuspended);
   const showToast = useToastStore((s) => s.showToast);
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    clearTenantSuspended();
+  }, [clearTenantSuspended]);
 
   const storesQuery = useQuery({
     queryKey: queryKeys.publicStores,

@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
 import { zustandStorage } from '@/lib/storage';
 import type { CartData } from '@/types/storefront';
 
@@ -53,7 +52,10 @@ export function computeCartTotals(
   const roundedSubtotal = Math.round(subtotal * 100) / 100;
   const resolvedFee = calculateDeliveryFee(roundedSubtotal, deliveryFee, freeThreshold);
   const remaining =
-    freeThreshold !== null && freeThreshold > 0 && roundedSubtotal > 0 && roundedSubtotal < freeThreshold
+    freeThreshold !== null &&
+    freeThreshold > 0 &&
+    roundedSubtotal > 0 &&
+    roundedSubtotal < freeThreshold
       ? Math.round((freeThreshold - roundedSubtotal) * 100) / 100
       : null;
 
@@ -82,131 +84,119 @@ interface CartStoreState {
   ) => void;
   removeItem: (tenantSlug: string, key: string, markPendingSync?: boolean) => void;
   clearCart: (tenantSlug: string) => void;
+  clearAll: () => void;
   replaceFromServer: (tenantSlug: string, cart: CartData) => void;
   markSynced: (tenantSlug: string) => void;
 }
 
-export const useCartStore = create<CartStoreState>()(
-  persist(
-    (set) => ({
-      itemsByTenant: {},
-      pendingSyncByTenant: {},
+// Purge any legacy locally persisted cart data from older builds; cart state is strictly DB-backed.
+void zustandStorage.removeItem('tatbeky-offline-cart');
 
-      addItem: (tenantSlug, payload, markPendingSync = true) => {
-        if (!tenantSlug) return;
-        const key = makeCartItemKey(payload.product_id, payload.product_variant_id);
-        set((state) => {
-          const current = state.itemsByTenant[tenantSlug] ?? [];
-          const existingIndex = current.findIndex((item) => item.key === key);
-          let nextItems: OfflineCartItem[];
-          if (existingIndex >= 0) {
-            nextItems = current.map((item, idx) =>
-              idx === existingIndex
-                ? {
-                    ...item,
-                    quantity: Math.min(99, item.quantity + payload.quantity),
-                    unit_price: payload.unit_price,
-                    name: payload.name,
-                    variant_label: payload.variant_label,
-                    image_url: payload.image_url ?? item.image_url,
-                  }
-                : item,
+export const useCartStore = create<CartStoreState>()((set) => ({
+  itemsByTenant: {},
+  pendingSyncByTenant: {},
+
+  addItem: (tenantSlug, payload) => {
+    if (!tenantSlug) return;
+    const key = makeCartItemKey(payload.product_id, payload.product_variant_id);
+    set((state) => {
+      const current = state.itemsByTenant[tenantSlug] ?? [];
+      const existingIndex = current.findIndex((item) => item.key === key);
+      let nextItems: OfflineCartItem[];
+      if (existingIndex >= 0) {
+        nextItems = current.map((item, idx) =>
+          idx === existingIndex
+            ? {
+                ...item,
+                quantity: Math.min(99, item.quantity + payload.quantity),
+                unit_price: payload.unit_price,
+                name: payload.name,
+                variant_label: payload.variant_label,
+                image_url: payload.image_url ?? item.image_url,
+              }
+            : item,
+        );
+      } else {
+        nextItems = [
+          ...current,
+          {
+            ...payload,
+            key,
+            server_item_id: payload.server_item_id ?? null,
+            quantity: Math.max(1, Math.min(99, payload.quantity)),
+          },
+        ];
+      }
+      return {
+        itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: nextItems },
+      };
+    });
+  },
+
+  updateQuantity: (tenantSlug, key, quantity) => {
+    if (!tenantSlug) return;
+    set((state) => {
+      const current = state.itemsByTenant[tenantSlug] ?? [];
+      const nextItems =
+        quantity <= 0
+          ? current.filter((item) => item.key !== key)
+          : current.map((item) =>
+              item.key === key ? { ...item, quantity: Math.min(99, quantity) } : item,
             );
-          } else {
-            nextItems = [
-              ...current,
-              {
-                ...payload,
-                key,
-                server_item_id: payload.server_item_id ?? null,
-                quantity: Math.max(1, Math.min(99, payload.quantity)),
-              },
-            ];
-          }
-          return {
-            itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: nextItems },
-            pendingSyncByTenant: {
-              ...state.pendingSyncByTenant,
-              [tenantSlug]: markPendingSync ? true : state.pendingSyncByTenant[tenantSlug] ?? false,
-            },
-          };
-        });
-      },
+      return {
+        itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: nextItems },
+      };
+    });
+  },
 
-      updateQuantity: (tenantSlug, key, quantity, markPendingSync = true) => {
-        if (!tenantSlug) return;
-        set((state) => {
-          const current = state.itemsByTenant[tenantSlug] ?? [];
-          const nextItems =
-            quantity <= 0
-              ? current.filter((item) => item.key !== key)
-              : current.map((item) =>
-                  item.key === key ? { ...item, quantity: Math.min(99, quantity) } : item,
-                );
-          return {
-            itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: nextItems },
-            pendingSyncByTenant: {
-              ...state.pendingSyncByTenant,
-              [tenantSlug]: markPendingSync ? true : state.pendingSyncByTenant[tenantSlug] ?? false,
-            },
-          };
-        });
-      },
+  removeItem: (tenantSlug, key) => {
+    if (!tenantSlug) return;
+    set((state) => {
+      const current = state.itemsByTenant[tenantSlug] ?? [];
+      return {
+        itemsByTenant: {
+          ...state.itemsByTenant,
+          [tenantSlug]: current.filter((item) => item.key !== key),
+        },
+      };
+    });
+  },
 
-      removeItem: (tenantSlug, key, markPendingSync = true) => {
-        if (!tenantSlug) return;
-        set((state) => {
-          const current = state.itemsByTenant[tenantSlug] ?? [];
-          return {
-            itemsByTenant: {
-              ...state.itemsByTenant,
-              [tenantSlug]: current.filter((item) => item.key !== key),
-            },
-            pendingSyncByTenant: {
-              ...state.pendingSyncByTenant,
-              [tenantSlug]: markPendingSync ? true : state.pendingSyncByTenant[tenantSlug] ?? false,
-            },
-          };
-        });
-      },
+  clearCart: (tenantSlug) => {
+    if (!tenantSlug) return;
+    set((state) => ({
+      itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: [] },
+      pendingSyncByTenant: { ...state.pendingSyncByTenant, [tenantSlug]: false },
+    }));
+  },
 
-      clearCart: (tenantSlug) => {
-        if (!tenantSlug) return;
-        set((state) => ({
-          itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: [] },
-          pendingSyncByTenant: { ...state.pendingSyncByTenant, [tenantSlug]: false },
-        }));
-      },
+  clearAll: () => {
+    set({ itemsByTenant: {}, pendingSyncByTenant: {} });
+  },
 
-      replaceFromServer: (tenantSlug, cart) => {
-        if (!tenantSlug) return;
-        const mapped: OfflineCartItem[] = cart.items.map((item) => ({
-          key: makeCartItemKey(item.product_id, item.product_variant_id),
-          server_item_id: item.id,
-          product_id: item.product_id,
-          product_variant_id: item.product_variant_id,
-          name: item.name,
-          variant_label: item.variant_label,
-          image_url: item.image_url,
-          unit_price: Number(item.unit_price),
-          quantity: item.quantity,
-        }));
-        set((state) => ({
-          itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: mapped },
-          pendingSyncByTenant: { ...state.pendingSyncByTenant, [tenantSlug]: false },
-        }));
-      },
+  replaceFromServer: (tenantSlug, cart) => {
+    if (!tenantSlug) return;
+    const mapped: OfflineCartItem[] = cart.items.map((item) => ({
+      key: makeCartItemKey(item.product_id, item.product_variant_id),
+      server_item_id: item.id,
+      product_id: item.product_id,
+      product_variant_id: item.product_variant_id,
+      name: item.name,
+      variant_label: item.variant_label,
+      image_url: item.image_url,
+      unit_price: Number(item.unit_price),
+      quantity: item.quantity,
+    }));
+    set((state) => ({
+      itemsByTenant: { ...state.itemsByTenant, [tenantSlug]: mapped },
+      pendingSyncByTenant: { ...state.pendingSyncByTenant, [tenantSlug]: false },
+    }));
+  },
 
-      markSynced: (tenantSlug) => {
-        if (!tenantSlug) return;
-        set((state) => ({
-          pendingSyncByTenant: { ...state.pendingSyncByTenant, [tenantSlug]: false },
-        }));
-      },
-    }),
-    {
-      name: 'tatbeky-offline-cart',
-      storage: createJSONStorage(() => zustandStorage),
-    },
-  ),
-);
+  markSynced: (tenantSlug) => {
+    if (!tenantSlug) return;
+    set((state) => ({
+      pendingSyncByTenant: { ...state.pendingSyncByTenant, [tenantSlug]: false },
+    }));
+  },
+}));

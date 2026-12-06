@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Eye, Lock, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
-import { Badge, Button, Card, DataTable, Select, type DataTableColumnDef } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  InfiniteScrollSentinel,
+  Select,
+  type DataTableColumnDef,
+} from '@/components/ui';
 import { CartDetailDrawer } from '@/features/shared/CartDetailDrawer';
 import { formatCurrency, formatDateTime, formatNumber, formatRelativeTime } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
@@ -13,16 +21,14 @@ import { fetchAdminActiveCartsApi, fetchAdminTenantsApi } from '../api/adminApi'
 export function AdminActiveCartsPage() {
   const { t } = useTranslation();
 
-  const [page, setPage] = useState(1);
   const [tenantFilter, setTenantFilter] = useState('all');
   const [selectedCart, setSelectedCart] = useState<ActiveCart | null>(null);
 
   const queryParams = useMemo(
     () => ({
-      page,
       tenant_id: tenantFilter !== 'all' ? Number(tenantFilter) : undefined,
     }),
-    [page, tenantFilter],
+    [tenantFilter],
   );
 
   const {
@@ -30,9 +36,17 @@ export function AdminActiveCartsPage() {
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: queryKeys.admin.activeCarts(queryParams),
-    queryFn: () => fetchAdminActiveCartsApi(queryParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchAdminActiveCartsApi({ ...queryParams, page: pageParam }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 
   const { data: tenantsRes } = useQuery({
@@ -40,8 +54,11 @@ export function AdminActiveCartsPage() {
     queryFn: () => fetchAdminTenantsApi({ per_page: 100 }),
   });
 
-  const carts = cartsRes?.data ?? [];
-  const meta = cartsRes?.meta;
+  const carts = useMemo(
+    () => cartsRes?.pages.flatMap((pageData) => pageData.data) ?? [],
+    [cartsRes],
+  );
+  const meta = cartsRes?.pages[0]?.meta;
   const tenants = tenantsRes?.data ?? [];
 
   const columns: DataTableColumnDef<ActiveCart>[] = [
@@ -142,7 +159,6 @@ export function AdminActiveCartsPage() {
             value={tenantFilter}
             onValueChange={(val) => {
               setTenantFilter(val);
-              setPage(1);
             }}
             className="w-48"
             options={[
@@ -162,33 +178,13 @@ export function AdminActiveCartsPage() {
           emptySubtitle="لا توجد حالياً سلات تحتوي على منتجات عبر المتاجر المختارة."
         />
 
-        {meta && meta.last_page > 1 ? (
-          <div className="px-5 py-3 border-t border-outline-subtle flex items-center justify-between gap-3">
-            <span className="font-body text-body-sm text-on-surface-subtle tabular-nums">
-              صفحة {formatNumber(meta.current_page)} من {formatNumber(meta.last_page)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                {t('common.prevPage')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-              >
-                {t('common.nextPage')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
+        <InfiniteScrollSentinel
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={() => void fetchNextPage()}
+          totalLoaded={carts.length}
+          totalCount={meta?.total}
+        />
       </Card>
 
       <CartDetailDrawer cart={selectedCart} onClose={() => setSelectedCart(null)} />

@@ -26,6 +26,7 @@ export function resolveHomeRoute(user: AuthUser): string {
 }
 
 export function useAuthMe() {
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.auth.me,
     queryFn: async () => {
@@ -41,6 +42,14 @@ export function useAuthMe() {
     staleTime: 60_000,
     retry: false,
   });
+
+  useEffect(() => {
+    const onTenantSuspended = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
+    };
+    window.addEventListener('tatbeky:tenant-suspended', onTenantSuspended);
+    return () => window.removeEventListener('tatbeky:tenant-suspended', onTenantSuspended);
+  }, [queryClient]);
 
   useEffect(() => {
     const user = query.data;

@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import {
   fetchCart,
   fetchProfile,
   fetchStorefrontConfig,
   registerPushToken,
-  syncCart,
 } from '@/api/storefrontApi';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
 import { queryKeys } from '@/lib/queryKeys';
@@ -19,6 +19,7 @@ export function useSessionSync() {
   const token = useSessionStore((s) => s.token);
   const setTenantConfig = useSessionStore((s) => s.setTenantConfig);
   const setUser = useSessionStore((s) => s.setUser);
+  const clearCart = useCartStore((s) => s.clearCart);
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const pushRegisteredRef = useRef<string | null>(null);
 
@@ -26,7 +27,8 @@ export function useSessionSync() {
     queryKey: queryKeys.config(tenantSlug),
     queryFn: () => fetchStorefrontConfig(tenantSlug ?? undefined),
     enabled: hydrated && Boolean(tenantSlug),
-    staleTime: 1000 * 60 * 5,
+    staleTime: 15_000,
+    refetchOnMount: 'always',
   });
 
   useEffect(() => {
@@ -36,38 +38,35 @@ export function useSessionSync() {
   }, [configQuery.data, setTenantConfig]);
 
   useEffect(() => {
-    if (!hydrated || !tenantSlug || !token) return;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && tenantSlug) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.config(tenantSlug) });
+      }
+    });
+    return () => subscription.remove();
+  }, [queryClient, tenantSlug]);
+
+  useEffect(() => {
+    if (!hydrated || !tenantSlug) return;
+
+    if (!token) {
+      clearCart(tenantSlug);
+      queryClient.removeQueries({ queryKey: queryKeys.cart(tenantSlug) });
+      return;
+    }
 
     let cancelled = false;
     const syncSessionState = async () => {
       try {
-        const [profile] = await Promise.all([fetchProfile()]);
+        const [profile, serverCart] = await Promise.all([fetchProfile(), fetchCart()]);
         if (!cancelled) {
           setUser(profile);
           queryClient.setQueryData(queryKeys.profile(tenantSlug), profile);
-        }
-
-        const cartState = useCartStore.getState();
-        const localItems = cartState.itemsByTenant[tenantSlug] ?? [];
-        const hasPending = cartState.pendingSyncByTenant[tenantSlug] ?? false;
-
-        const serverCart =
-          hasPending && localItems.length > 0
-            ? await syncCart(
-                localItems.map((item) => ({
-                  product_id: item.product_id,
-                  product_variant_id: item.product_variant_id,
-                  quantity: item.quantity,
-                })),
-              )
-            : await fetchCart();
-
-        if (!cancelled) {
           replaceFromServer(tenantSlug, serverCart);
           queryClient.setQueryData(queryKeys.cart(tenantSlug), serverCart);
         }
       } catch {
-        // Offline or expired token handled gracefully via cached state or ApiError
+        // Offline or expired token handled gracefully via ApiError
       }
     };
 
@@ -75,7 +74,7 @@ export function useSessionSync() {
     return () => {
       cancelled = true;
     };
-  }, [hydrated, tenantSlug, token, setUser, replaceFromServer, queryClient]);
+  }, [hydrated, tenantSlug, token, setUser, clearCart, replaceFromServer, queryClient]);
 
   useEffect(() => {
     if (!hydrated || !tenantSlug || !token) return;

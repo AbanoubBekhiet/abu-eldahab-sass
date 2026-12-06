@@ -2,36 +2,53 @@ import { Image as ExpoImage, type ImageProps } from 'expo-image';
 import { cssInterop } from 'nativewind';
 import { useState, type ReactNode } from 'react';
 import { resolveMediaUrl } from '@/lib/api';
+import { useSessionStore } from '@/stores/sessionStore';
 
 cssInterop(ExpoImage, { className: 'style' });
 
 interface AppImageProps extends Omit<ImageProps, 'source'> {
   uri: string | null | undefined;
+  fallbackToStoreLogo?: boolean;
   fallback?: ReactNode;
 }
 
 export function AppImage({
   uri,
+  fallbackToStoreLogo = false,
   fallback = null,
   style,
   contentFit = 'cover',
   transition = 150,
   ...rest
 }: AppImageProps) {
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const resolved = resolveMediaUrl(uri);
+  const [failedUris, setFailedUris] = useState<string[]>([]);
+  const tenantLogo = useSessionStore(
+    (s) => s.tenantConfig?.logo_thumb_url ?? s.tenantConfig?.logo_url ?? null,
+  );
 
-  if (!resolved || failedUri === resolved) {
+  const primaryResolved = resolveMediaUrl(uri);
+  const storeLogoResolved = fallbackToStoreLogo ? resolveMediaUrl(tenantLogo) : null;
+
+  const activeUri =
+    primaryResolved && !failedUris.includes(primaryResolved)
+      ? primaryResolved
+      : storeLogoResolved && !failedUris.includes(storeLogoResolved)
+        ? storeLogoResolved
+        : null;
+
+  if (!activeUri) {
     return <>{fallback}</>;
   }
 
   return (
     <ExpoImage
-      source={{ uri: resolved }}
+      source={{ uri: activeUri }}
       contentFit={contentFit}
       transition={transition}
       style={[{ width: '100%', height: '100%' }, style]}
-      onError={() => setFailedUri(resolved)}
+      onError={() =>
+        setFailedUris((prev) => (prev.includes(activeUri) ? prev : [...prev, activeUri]))
+      }
       {...rest}
     />
   );

@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 
 class MerchantStaffController extends Controller
@@ -59,8 +60,10 @@ class MerchantStaffController extends Controller
 
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30', Rule::unique('users', 'phone')->whereNull('deleted_at')->ignore($staff->id)],
             'status' => ['sometimes', new Enum(UserStatus::class)],
+        ], [
+            'phone.unique' => 'رقم الهاتف مسجل بالفعل.',
         ]);
 
         $staff->update($validated);

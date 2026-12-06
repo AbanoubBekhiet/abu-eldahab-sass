@@ -20,7 +20,6 @@ class UpdateSettingsRequest extends FormRequest
     {
         return [
             'app_name' => ['sometimes', 'string', 'max:120'],
-            'app_name_en' => ['nullable', 'string', 'max:120'],
             'primary_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'secondary_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'accent_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -39,8 +38,6 @@ class UpdateSettingsRequest extends FormRequest
             'social_links.facebook' => ['nullable', 'url', 'max:255'],
             'social_links.instagram' => ['nullable', 'url', 'max:255'],
             'social_links.tiktok' => ['nullable', 'url', 'max:255'],
-            'social_links.x' => ['nullable', 'url', 'max:255'],
-            'social_links.website' => ['nullable', 'url', 'max:255'],
         ];
     }
 }

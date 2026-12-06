@@ -98,7 +98,7 @@ class AdminTenantController extends Controller
             $tenant = Tenant::query()->create([
                 'slug' => $slug,
                 'app_name' => $validated['app_name'],
-                'app_name_en' => $validated['app_name_en'] ?? null,
+                'app_name_en' => null,
                 'status' => TenantStatus::PendingOnboarding,
                 'primary_color' => $validated['primary_color'] ?? '#1B365D',
                 'secondary_color' => $validated['secondary_color'] ?? '#005A9C',

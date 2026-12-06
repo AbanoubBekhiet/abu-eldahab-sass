@@ -9,7 +9,6 @@ import type {
   OrderStatus,
   OrderSummary,
   PaginationMeta,
-  PaymentStatus,
   ProductInventorySummary,
   ProductItem,
   StaffMember,
@@ -54,7 +53,6 @@ export async function submitOnboardingApi(
   if (logoFile) {
     const fd = new FormData();
     fd.append('app_name', values.app_name);
-    if (values.app_name_en) fd.append('app_name_en', values.app_name_en);
     fd.append('primary_color', values.primary_color);
     fd.append('secondary_color', values.secondary_color);
     fd.append('accent_color', values.accent_color);
@@ -80,7 +78,6 @@ export async function submitOnboardingApi(
     method: 'POST',
     body: {
       app_name: values.app_name,
-      app_name_en: values.app_name_en || null,
       primary_color: values.primary_color,
       secondary_color: values.secondary_color,
       accent_color: values.accent_color,
@@ -104,7 +101,6 @@ export async function updateMerchantSettingsApi(values: SettingsFormValues): Pro
     method: 'PATCH',
     body: {
       app_name: values.app_name,
-      app_name_en: values.app_name_en || null,
       primary_color: values.primary_color,
       secondary_color: values.secondary_color,
       accent_color: values.accent_color,
@@ -114,7 +110,6 @@ export async function updateMerchantSettingsApi(values: SettingsFormValues): Pro
       address: values.address,
       delivery_area: values.delivery_area || null,
       description: values.description || null,
-      currency: values.currency,
       delivery_fee: values.delivery_fee,
       free_delivery_threshold: values.free_delivery_threshold,
       opening_time: values.opening_time || null,
@@ -158,9 +153,7 @@ export async function createCategoryApi(
 ): Promise<CategoryItem> {
   if (imageFile) {
     const fd = new FormData();
-    if (values.parent_id !== null) fd.append('parent_id', String(values.parent_id));
     fd.append('name', values.name);
-    if (values.name_en) fd.append('name_en', values.name_en);
     if (values.description) fd.append('description', values.description);
     fd.append('sort_order', String(values.sort_order));
     fd.append('is_active', values.is_active ? '1' : '0');
@@ -176,9 +169,7 @@ export async function createCategoryApi(
   const res = await apiRequest<ApiResponse<CategoryItem>>('/merchant/categories', {
     method: 'POST',
     body: {
-      parent_id: values.parent_id,
       name: values.name,
-      name_en: values.name_en || null,
       description: values.description || null,
       sort_order: values.sort_order,
       is_active: values.is_active,
@@ -196,9 +187,7 @@ export async function updateCategoryApi(
     // PHP does not populate $_FILES on PATCH multipart requests; tunnel via _method=PATCH
     const fd = new FormData();
     fd.append('_method', 'PATCH');
-    if (values.parent_id !== null) fd.append('parent_id', String(values.parent_id));
     fd.append('name', values.name);
-    if (values.name_en) fd.append('name_en', values.name_en);
     if (values.description) fd.append('description', values.description);
     fd.append('sort_order', String(values.sort_order));
     fd.append('is_active', values.is_active ? '1' : '0');
@@ -214,9 +203,7 @@ export async function updateCategoryApi(
   const res = await apiRequest<ApiResponse<CategoryItem>>(`/merchant/categories/${categoryId}`, {
     method: 'PATCH',
     body: {
-      parent_id: values.parent_id,
       name: values.name,
-      name_en: values.name_en || null,
       description: values.description || null,
       sort_order: values.sort_order,
       is_active: values.is_active,
@@ -230,7 +217,7 @@ export async function deleteCategoryApi(categoryId: number): Promise<void> {
 }
 
 export async function reorderCategoriesApi(
-  items: Array<{ id: number; sort_order: number; parent_id?: number | null }>,
+  items: Array<{ id: number; sort_order: number }>,
 ): Promise<void> {
   await apiRequest<{ message: string }>('/merchant/categories/reorder', {
     method: 'PATCH',
@@ -270,9 +257,6 @@ function normalizeProductPayload(values: ProductFormValues) {
   return {
     category_id: values.category_id,
     name: values.name,
-    name_en: values.name_en || null,
-    sku: values.sku || null,
-    barcode: values.barcode || null,
     description: values.description || null,
     price: values.price,
     compare_at_price: values.compare_at_price,
@@ -284,8 +268,6 @@ function normalizeProductPayload(values: ProductFormValues) {
     variants: values.variants.map((v) => ({
       ...(v.id ? { id: v.id } : {}),
       label: v.label,
-      label_en: v.label_en || null,
-      sku: v.sku || null,
       price: v.price,
       compare_at_price: v.compare_at_price,
       stock_quantity: v.stock_quantity,
@@ -318,14 +300,9 @@ export async function deleteProductApi(productId: number): Promise<void> {
   await apiRequest<void>(`/merchant/products/${productId}`, { method: 'DELETE' });
 }
 
-export async function uploadProductMediaApi(
-  productId: number,
-  files: File[],
-): Promise<ProductItem> {
+export async function uploadProductMediaApi(productId: number, file: File): Promise<ProductItem> {
   const fd = new FormData();
-  for (const file of files) {
-    fd.append('images[]', file);
-  }
+  fd.append('image', file);
   const res = await apiRequest<ApiResponse<ProductItem>>(`/merchant/products/${productId}/media`, {
     method: 'POST',
     body: fd,
@@ -426,14 +403,12 @@ export async function fetchMerchantOrdersApi(params?: {
   page?: number;
   per_page?: number;
   status?: string;
-  payment_status?: string;
   search?: string;
 }): Promise<ApiResponse<OrderSummary[], OrdersListMeta>> {
   const qs = buildQuery({
     page: params?.page,
     per_page: params?.per_page ?? 15,
     status: params?.status,
-    payment_status: params?.payment_status,
     search: params?.search,
   });
   return apiRequest<ApiResponse<OrderSummary[], OrdersListMeta>>(`/merchant/orders${qs}`);
@@ -448,7 +423,6 @@ export async function updateOrderStatusApi(
   orderId: number,
   payload: {
     status: OrderStatus;
-    payment_status?: PaymentStatus;
     note?: string | null;
     cancellation_reason?: string | null;
   },
@@ -457,7 +431,6 @@ export async function updateOrderStatusApi(
     method: 'PATCH',
     body: {
       status: payload.status,
-      ...(payload.payment_status ? { payment_status: payload.payment_status } : {}),
       ...(payload.note ? { note: payload.note } : {}),
       ...(payload.cancellation_reason ? { cancellation_reason: payload.cancellation_reason } : {}),
     },

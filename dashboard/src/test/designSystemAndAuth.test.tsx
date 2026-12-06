@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ProtectedRoute } from '@/app/guards';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   Badge,
@@ -15,6 +16,7 @@ import {
   TabsTrigger,
 } from '@/components/ui';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { queryKeys } from '@/lib/queryKeys';
 import { applyTenantThemeColors, pickContrastText } from '@/lib/theme';
 import type { AuthUser } from '@/types/api';
 
@@ -99,111 +101,80 @@ describe('LoginPage & AppShell Role Navigation', () => {
     vi.restoreAllMocks();
   });
 
-  it('lets user choose between customer and admin, and validates admin login inputs', async () => {
+  it('renders management-only login and validates inputs without customer registration', async () => {
     const user = userEvent.setup();
     renderWithProviders(<LoginPage />);
 
-    expect(screen.getByRole('button', { name: /أنا عميل/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /أنا إدارة/ }));
+    expect(screen.queryByRole('button', { name: /أنا عميل/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/تسجيل حساب العميل/)).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'دخول' }));
 
     expect(await screen.findByText('يرجى إدخال بريد إلكتروني صحيح')).toBeInTheDocument();
     expect(screen.getByText('كلمة المرور يجب أن تكون 6 أحرف على الأقل')).toBeInTheDocument();
   });
 
-  it('shows registered apps with logos and names for customers, then completes customer registration', async () => {
-    const user = userEvent.setup();
-    const fetchSpy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes('/public/stores')) {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              data: [
-                {
-                  id: 2,
-                  uuid: 'u-1',
-                  slug: 'alkhair-market',
-                  app_name: 'سوبر ماركت الخير الطازج',
-                  app_name_en: 'Al-Khair Market',
-                  status: 'active',
-                  logo_url: 'https://cdn.example.com/logo.png',
-                  logo_thumb_url: 'https://cdn.example.com/logo-thumb.png',
-                  app_icon_url: null,
-                  colors: { primary: '#1B365D', secondary: '#005A9C', accent: '#60C1E5' },
-                  contact: {
-                    phone: null,
-                    whatsapp: null,
-                    email: null,
-                    address: null,
-                    delivery_area: null,
-                    social_links: {},
-                  },
-                  description: null,
-                  currency: 'EGP',
-                  delivery_fee: 20,
-                  free_delivery_threshold: null,
-                  opening_time: null,
-                  closing_time: null,
-                  onboarded_at: '2026-12-05T00:00:00Z',
-                },
-              ],
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          ),
-        );
-      }
+  it('shows suspended screen to merchant portal users when their store is suspended', async () => {
+    const suspendedMerchant: AuthUser = {
+      id: 10,
+      tenant_id: 2,
+      name: 'خالد المنصور',
+      email: 'merchant@alkhair.eg',
+      phone: '+201004829130',
+      role: 'merchant_admin',
+      roles: ['merchant_admin'],
+      permissions: [],
+      status: 'active',
+      locale: 'ar',
+      impersonating: false,
+      impersonated_tenant_id: null,
+      tenant: {
+        id: 2,
+        uuid: 'u-1',
+        slug: 'alkhair-market',
+        app_name: 'سوبر ماركت الخير الطازج',
+        status: 'suspended',
+        suspension_reason: 'مراجعة إدارية مؤقتة',
+        logo_url: null,
+        logo_thumb_url: null,
+        app_icon_url: null,
+        colors: { primary: '#1B365D', secondary: '#005A9C', accent: '#60C1E5' },
+        contact: {
+          phone: null,
+          whatsapp: null,
+          email: null,
+          address: null,
+          delivery_area: null,
+          social_links: {},
+        },
+        description: null,
+        currency: 'ج.م',
+        delivery_fee: 20,
+        free_delivery_threshold: null,
+        opening_time: null,
+        closing_time: null,
+        onboarded_at: '2026-12-05T00:00:00Z',
+      },
+    };
 
-      if (url.includes('/storefront/auth/register') && init?.method === 'POST') {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              data: {
-                user: {
-                  id: 50,
-                  tenant_id: 2,
-                  name: 'أحمد حسن',
-                  email: null,
-                  phone: '+201024589120',
-                  role: 'customer',
-                  roles: ['customer'],
-                  permissions: [],
-                  status: 'active',
-                  locale: 'ar',
-                  tenant: null,
-                },
-                token: 'tok-123',
-              },
-            }),
-            { status: 201, headers: { 'Content-Type': 'application/json' } },
-          ),
-        );
-      }
-
-      return Promise.resolve(new Response('{}', { status: 200 }));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
+    client.setQueryData(queryKeys.auth.me, suspendedMerchant);
 
-    vi.stubGlobal('fetch', fetchSpy);
-
-    renderWithProviders(<LoginPage />);
-
-    await user.click(screen.getByRole('button', { name: /أنا عميل/ }));
-    const storeBtn = await screen.findByRole('button', { name: /سوبر ماركت الخير الطازج/ });
-    expect(screen.getByAltText('سوبر ماركت الخير الطازج')).toHaveAttribute(
-      'src',
-      'https://cdn.example.com/logo-thumb.png',
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ProtectedRoute portal="merchant" allowedRoles={['merchant_admin', 'staff']}>
+            <div>محتوى لوحة التاجر</div>
+          </ProtectedRoute>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
-    await user.click(storeBtn);
-    expect(screen.getByLabelText('الاسم الكامل')).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText('الاسم الكامل'), 'أحمد حسن');
-    await user.type(screen.getByLabelText('رقم الهاتف'), '+201024589120');
-    await user.type(screen.getByLabelText('كلمة المرور'), 'password123');
-    await user.type(screen.getByLabelText('تأكيد كلمة المرور'), 'password123');
-    await user.click(screen.getByRole('button', { name: 'تسجيل حساب العميل' }));
-
-    expect(await screen.findByText('تم تسجيل حسابك بنجاح')).toBeInTheDocument();
+    expect(screen.getByText('هذه المنصة موقوفة حالياً')).toBeInTheDocument();
+    expect(screen.getByText(/مراجعة إدارية مؤقتة/)).toBeInTheDocument();
+    expect(screen.queryByText('محتوى لوحة التاجر')).not.toBeInTheDocument();
   });
 
   it('renders impersonation banner and merchant links when impersonating', async () => {
@@ -225,7 +196,6 @@ describe('LoginPage & AppShell Role Navigation', () => {
         uuid: 'u-1',
         slug: 'alkhair-market',
         app_name: 'سوبر ماركت الخير الطازج',
-        app_name_en: null,
         status: 'active',
         logo_url: null,
         logo_thumb_url: null,

@@ -35,7 +35,12 @@ class ResolveStorefrontTenant
         }
 
         if ($tenant->isSuspended()) {
-            return response()->json(['message' => 'This store is currently suspended.'], 403);
+            return response()->json([
+                'message' => 'هذه المنصة متوقفة حالياً. يرجى التواصل مع الإدارة.',
+                'code' => 'TENANT_SUSPENDED',
+                'tenant_name' => $tenant->app_name,
+                'suspension_reason' => $tenant->suspension_reason,
+            ], 403);
         }
 
         if (! $tenant->isActive()) {

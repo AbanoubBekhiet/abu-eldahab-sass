@@ -21,13 +21,7 @@ class StoreCategoryRequest extends FormRequest
         $tenantId = TenantContext::current()->id();
 
         return [
-            'parent_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('categories', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
-            ],
             'name' => ['required', 'string', 'max:150'],
-            'name_en' => ['nullable', 'string', 'max:150'],
             'slug' => [
                 'nullable',
                 'string',

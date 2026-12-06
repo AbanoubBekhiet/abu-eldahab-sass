@@ -28,7 +28,6 @@ export function CreateTenantDialog({ open, onOpenChange }: CreateTenantDialogPro
     resolver: zodResolver(createTenantSchema),
     defaultValues: {
       app_name: '',
-      app_name_en: '',
       slug: '',
       admin_name: '',
       admin_email: '',
@@ -73,22 +72,12 @@ export function CreateTenantDialog({ open, onOpenChange }: CreateTenantDialogPro
         className="flex flex-col gap-4"
         noValidate
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
-            label="اسم المتجر (بالعربية)"
-            placeholder="مثال: أسواق السلام"
-            error={errors.app_name?.message}
-            {...register('app_name')}
-          />
-          <Input
-            label="الاسم بالإنجليزية (اختياري)"
-            dir="ltr"
-            className="text-start"
-            placeholder="Al-Salam Market"
-            error={errors.app_name_en?.message}
-            {...register('app_name_en')}
-          />
-        </div>
+        <Input
+          label="اسم المتجر"
+          placeholder="مثال: أسواق السلام"
+          error={errors.app_name?.message}
+          {...register('app_name')}
+        />
 
         <Input
           label="المعرّف الفريد Slug (اختياري — يُولّد تلقائياً)"

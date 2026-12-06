@@ -6,13 +6,14 @@ import {
   Tajawal_700Bold,
 } from '@expo-google-fonts/tajawal';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { I18nManager, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { TenantSuspendedView } from '@/components/ui/TenantSuspendedView';
 import { ToastBanner } from '@/components/ui/ToastBanner';
 import { useSessionSync } from '@/hooks/useSessionSync';
 import { mmkvPersister, queryClient } from '@/lib/queryClient';
@@ -33,11 +34,18 @@ if (Platform.OS !== 'web') {
 
 function AppShell() {
   useSessionSync();
+  const pathname = usePathname();
+  const tenantSuspended = useSessionStore((s) => s.tenantSuspended);
+  const isSuspendedBlocked = Boolean(tenantSuspended) && pathname !== '/store-entry';
 
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
+      {isSuspendedBlocked ? (
+        <TenantSuspendedView />
+      ) : (
+        <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
+      )}
       <ToastBanner />
     </>
   );
