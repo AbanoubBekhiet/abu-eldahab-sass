@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { LogOut, RefreshCw, Shield, Wrench } from 'lucide-react-native';
+import { LogOut, RefreshCw, Shield } from 'lucide-react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchMaintenanceStatusApi, logoutManagementApi } from '@/api/managementApi';
 import { logoutCustomer } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
+import { AppLogo } from '@/components/ui/AppLogo';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
@@ -64,12 +65,7 @@ export function MaintenanceView() {
   return (
     <SafeAreaView className="flex-1 bg-surface justify-center px-5">
       <View className="rounded-2xl border border-outline-subtle bg-surface-card p-6 items-center gap-4">
-        <View
-          style={{ backgroundColor: '#FEF3C7' }}
-          className="h-16 w-16 rounded-2xl items-center justify-center"
-        >
-          <Wrench size={30} color="#B45309" />
-        </View>
+        <AppLogo size={68} roundedClassName="rounded-2xl" />
 
         <View className="gap-1.5 items-center">
           <Text className="font-headline text-xl text-on-surface text-center">

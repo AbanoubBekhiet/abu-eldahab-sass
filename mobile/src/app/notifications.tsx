@@ -5,6 +5,7 @@ import { Bell, CheckCheck } from 'lucide-react-native';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchNotifications, markAllNotificationsRead } from '@/api/storefrontApi';
+import { AppLogo } from '@/components/ui/AppLogo';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
@@ -109,17 +110,22 @@ export default function NotificationsScreen() {
                   : 'border-outline bg-ice-surface',
               ].join(' ')}
             >
-              <View className="flex-row items-center justify-between gap-2">
-                <Text className="font-body text-[11px] text-on-surface-subtle">
-                  {formatRelativeTime(item.created_at)}
-                </Text>
-                <Text className="flex-1 font-headline text-sm text-on-surface text-right">
-                  {item.title}
-                </Text>
+              <View className="flex-row items-start justify-end gap-2.5">
+                <View className="flex-1 gap-1">
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text className="font-body text-[11px] text-on-surface-subtle">
+                      {formatRelativeTime(item.created_at)}
+                    </Text>
+                    <Text className="flex-1 font-headline text-sm text-on-surface text-right">
+                      {item.title}
+                    </Text>
+                  </View>
+                  <Text className="font-body text-sm leading-5 text-on-surface-muted text-right">
+                    {item.body}
+                  </Text>
+                </View>
+                <AppLogo size={36} roundedClassName="rounded-lg" />
               </View>
-              <Text className="font-body text-sm leading-5 text-on-surface-muted text-right">
-                {item.body}
-              </Text>
             </View>
           )}
         />

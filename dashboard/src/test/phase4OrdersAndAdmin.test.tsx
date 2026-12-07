@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MaintenanceScreen } from '@/components/ui/MaintenanceScreen';
+import { ToastViewport } from '@/components/ui/Toast';
+import { DashboardNotificationsWatcher } from '@/hooks/useDashboardNotifications';
 import { AdminActiveCartsPage } from '@/features/admin/pages/AdminActiveCartsPage';
 import { AdminOrdersPage } from '@/features/admin/pages/AdminOrdersPage';
 import { AdminRentPaymentsPage } from '@/features/admin/pages/AdminRentPaymentsPage';
@@ -15,6 +17,7 @@ import { MerchantActiveCartsPage } from '@/features/merchant/pages/MerchantActiv
 import { MerchantOrdersPage } from '@/features/merchant/pages/MerchantOrdersPage';
 import { queryKeys } from '@/lib/queryKeys';
 import { applyTenantThemeColors } from '@/lib/theme';
+import { useUiStore } from '@/stores/uiStore';
 import type { AuthUser } from '@/types/api';
 
 const merchantUser: AuthUser = {
@@ -735,5 +738,59 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
     await user.click(bellButton);
     expect(await screen.findByText('طلب جديد #ORD-00050')).toBeInTheDocument();
     expect(screen.getByText('سوبر ماركت الخير')).toBeInTheDocument();
+  });
+
+  it('pops a toast notification when the very first unread order arrives after an empty fetch', async () => {
+    useUiStore.setState({ toasts: [] });
+    let callCount = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/admin/notifications')) {
+        callCount += 1;
+        return new Response(
+          JSON.stringify({
+            data:
+              callCount === 1
+                ? []
+                : [
+                    {
+                      id: 101,
+                      tenant_id: 2,
+                      tenant_name: 'سوبر ماركت الخير',
+                      type: 'order_created',
+                      title: 'طلب جديد #ORD-00101',
+                      body: 'تم استلام طلب جديد بقيمة 300 ج.م',
+                      data: { order_id: 101 },
+                      is_read: false,
+                      read_at: null,
+                      created_at: '2026-12-07T04:00:00Z',
+                    },
+                  ],
+            meta: { unread_count: callCount === 1 ? 0 : 1 },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: superAdminUser }), { status: 200 });
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(queryKeys.auth.me, superAdminUser);
+
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardNotificationsWatcher />
+        <ToastViewport />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.admin.notifications)?.status).toBe('success'),
+    );
+    await client.refetchQueries({ queryKey: queryKeys.admin.notifications });
+
+    expect(await screen.findByText('طلب جديد #ORD-00101')).toBeInTheDocument();
   });
 });

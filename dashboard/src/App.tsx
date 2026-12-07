@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { AppErrorBoundary, ToastViewport } from '@/components/ui';
 import { MaintenanceScreen } from '@/components/ui/MaintenanceScreen';
+import { DashboardNotificationsWatcher } from '@/hooks/useDashboardNotifications';
 import { queryClient } from '@/lib/queryClient';
 import { router } from './app/router';
 
@@ -30,7 +31,10 @@ export function App() {
             onCleared={() => setMaintenanceState({ active: false })}
           />
         ) : (
-          <RouterProvider router={router} />
+          <>
+            <DashboardNotificationsWatcher />
+            <RouterProvider router={router} />
+          </>
         )}
         <ToastViewport />
       </QueryClientProvider>

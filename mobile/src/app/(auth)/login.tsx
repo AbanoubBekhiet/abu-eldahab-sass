@@ -10,6 +10,7 @@ import { loginManagementApi } from '@/api/managementApi';
 import { fetchCart, loginCustomer, loginCustomerDirect } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
+import { AppLogo } from '@/components/ui/AppLogo';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
@@ -126,6 +127,10 @@ export default function UnifiedLoginScreen() {
       >
         <ScrollView contentContainerClassName="px-4 py-6" keyboardShouldPersistTaps="handled">
           <View className="mx-auto w-full max-w-[420px] gap-4 rounded-xl border border-outline-subtle bg-surface-card p-5">
+            <View className="items-center gap-1.5 pb-1">
+              <AppLogo size={72} roundedClassName="rounded-2xl" />
+              <Text className="font-headline text-base text-on-surface">تطبيقي</Text>
+            </View>
             {/* Primary Portal Switcher: Customer (Default) vs Management */}
             <View className="flex-row gap-2 rounded-lg bg-surface p-1">
               <Pressable

@@ -1,6 +1,7 @@
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppLogo } from '@/components/ui/AppLogo';
 import { useToastStore, type ToastTone } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
@@ -50,6 +51,8 @@ export function ToastBanner() {
                 <CheckCircle2 size={18} color={iconColor} />
               ) : toast.tone === 'error' ? (
                 <XCircle size={18} color={iconColor} />
+              ) : toast.tone === 'info' ? (
+                <AppLogo size={26} roundedClassName="rounded-md" />
               ) : (
                 <Info size={18} color={iconColor} />
               )}

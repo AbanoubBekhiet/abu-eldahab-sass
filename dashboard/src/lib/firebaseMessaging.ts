@@ -59,7 +59,8 @@ export function showBrowserNotification(title: string, body: string): void {
       body,
       dir: 'rtl',
       lang: 'ar',
-      icon: '/favicon.svg',
+      icon: '/app-logo.png',
+      badge: '/favicon.png',
     });
   } catch {
     // Ignore restricted notification contexts (e.g. headless / Vitest)

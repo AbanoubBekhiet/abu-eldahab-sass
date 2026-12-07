@@ -11,7 +11,7 @@ const TONE_ICON: Record<ToastTone, typeof CheckCircle2> = {
 const TONE_STYLES: Record<ToastTone, string> = {
   success: 'bg-success-container border-outline text-on-success-container',
   error: 'bg-error-container border-error text-on-error-container',
-  info: 'bg-ice-surface border-outline text-on-ice-surface',
+  info: 'bg-surface-card border-2 border-primary text-on-surface',
 };
 
 export function ToastViewport() {
@@ -19,7 +19,7 @@ export function ToastViewport() {
   const dismissToast = useUiStore((s) => s.dismissToast);
 
   return (
-    <ToastPrimitive.Provider swipeDirection="left" duration={4500}>
+    <ToastPrimitive.Provider swipeDirection="left" duration={8000}>
       {toasts.map((toast) => {
         const Icon = TONE_ICON[toast.tone];
         return (
@@ -32,7 +32,15 @@ export function ToastViewport() {
             className={`border rounded-lg shadow-elevated p-4 flex items-start justify-between gap-3 ${TONE_STYLES[toast.tone]}`}
           >
             <div className="flex items-start gap-2.5 min-w-0">
-              <Icon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              {toast.tone === 'info' ? (
+                <img
+                  src="/app-logo.png"
+                  alt="تطبيقي"
+                  className="w-7 h-7 rounded-md object-cover border border-outline-subtle bg-surface-card shrink-0"
+                />
+              ) : (
+                <Icon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              )}
               <div className="flex flex-col gap-0.5 min-w-0">
                 <ToastPrimitive.Title className="font-title text-title-sm">
                   {toast.title}

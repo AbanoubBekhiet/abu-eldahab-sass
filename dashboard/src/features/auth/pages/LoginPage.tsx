@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lock, Mail, Store } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -31,9 +31,11 @@ export function LoginPage() {
       <div className="w-full max-w-md flex flex-col gap-6">
         {/* Platform Brand Header */}
         <div className="flex flex-col items-center text-center gap-3">
-          <div className="w-14 h-14 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-card">
-            <Store className="w-7 h-7" aria-hidden="true" />
-          </div>
+          <img
+            src="/app-logo.png"
+            alt={t('common.brandName')}
+            className="w-20 h-20 rounded-2xl object-cover border border-outline-subtle bg-surface-card shadow-card"
+          />
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-headline-lg text-on-surface">
               {t('common.brandName')}

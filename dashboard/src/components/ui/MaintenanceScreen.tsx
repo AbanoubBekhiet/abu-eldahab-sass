@@ -53,9 +53,16 @@ export function MaintenanceScreen({ message, onCleared }: MaintenanceScreenProps
       role="alert"
     >
       <Card className="w-full max-w-md p-6 flex flex-col items-center text-center gap-4 border-warning/40">
-        <span className="w-16 h-16 rounded-2xl bg-warning-container text-on-warning-container flex items-center justify-center">
-          <Wrench className="w-8 h-8" aria-hidden="true" />
-        </span>
+        <div className="relative">
+          <img
+            src="/app-logo.png"
+            alt="تطبيقي"
+            className="w-16 h-16 rounded-2xl object-cover border border-outline-subtle bg-surface-card"
+          />
+          <span className="w-7 h-7 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center absolute -bottom-1 -end-1 border border-surface-card">
+            <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <h1 className="font-headline text-headline-md text-on-surface">

@@ -34,7 +34,8 @@ messaging.onBackgroundMessage((payload) => {
   const body = payload.notification?.body || payload.data?.body || '';
   self.registration.showNotification(title, {
     body,
-    icon: '/favicon.svg',
+    icon: '/app-logo.png',
+    badge: '/favicon.png',
     dir: 'rtl',
     lang: 'ar',
     data: payload.data || {},

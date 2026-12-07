@@ -158,6 +158,7 @@ class PushNotificationService
                             'notification' => [
                                 'title' => $title,
                                 'body' => $body,
+                                'icon' => '/app-logo.png',
                                 'dir' => 'rtl',
                                 'lang' => 'ar',
                             ],

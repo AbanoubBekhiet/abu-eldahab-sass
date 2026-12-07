@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   Banknote,
@@ -9,7 +9,6 @@ import {
   FolderTree,
   LogOut,
   Menu,
-  Network,
   Package,
   ReceiptText,
   Search,
@@ -31,17 +30,16 @@ import {
   useLogoutMutation,
   useStopImpersonationMutation,
 } from '@/features/auth/hooks/useAuth';
+import { useDashboardNotificationsQuery } from '@/hooks/useDashboardNotifications';
 import { apiRequest } from '@/lib/api';
 import {
   getBrowserNotificationPermission,
   registerWebPushTokenIfConfigured,
-  showBrowserNotification,
-  subscribeForegroundFirebaseMessages,
 } from '@/lib/firebaseMessaging';
+import { playNotificationChime } from '@/lib/notificationSound';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
-import { queryKeys } from '@/lib/queryKeys';
 import { useUiStore } from '@/stores/uiStore';
-import type { ApiResponse, StoreNotification } from '@/types/api';
+import type { StoreNotification } from '@/types/api';
 
 interface NavItem {
   to: string;
@@ -115,7 +113,6 @@ export function AppShell({
   const pushToast = useUiStore((s) => s.pushToast);
   const [notifOpen, setNotifOpen] = useState(false);
   const [browserPermission, setBrowserPermission] = useState(getBrowserNotificationPermission);
-  const lastSeenNotifIdRef = useRef<number | null>(null);
 
   const isSuperAdminPortal = user?.role === 'super_admin' && !user.impersonating;
   const isMerchantOnboarded = Boolean(user?.tenant?.onboarded_at);
@@ -126,79 +123,27 @@ export function AppShell({
     ? SUPER_ADMIN_NAV
     : getMerchantNav(isMerchantOnboarded, isMerchantAdminOrImpersonating);
 
-  const canFetchNotifs = Boolean(user) && (isSuperAdminPortal || isMerchantOnboarded);
-  const notifQueryKey = isSuperAdminPortal
-    ? queryKeys.admin.notifications
-    : queryKeys.merchant.notifications;
-  const notifEndpoint = isSuperAdminPortal ? '/admin/notifications' : '/merchant/notifications';
-  const notifReadEndpoint = isSuperAdminPortal
-    ? '/admin/notifications/read-all'
-    : '/merchant/notifications/read-all';
-
-  const { data: notificationsRes } = useQuery({
-    queryKey: notifQueryKey,
-    queryFn: () =>
-      apiRequest<ApiResponse<StoreNotification[], { unread_count: number }>>(notifEndpoint),
-    enabled: canFetchNotifs,
-    refetchInterval: 8_000,
-  });
+  const { scope: notifScope, query: notificationsQuery } = useDashboardNotificationsQuery(user);
+  const canFetchNotifs = notifScope.enabled;
 
   const markAllRead = useMutation({
-    mutationFn: () => apiRequest<void>(notifReadEndpoint, { method: 'POST' }),
+    mutationFn: () => apiRequest<void>(notifScope.readAllEndpoint, { method: 'POST' }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: notifQueryKey });
+      void queryClient.invalidateQueries({ queryKey: notifScope.queryKey });
     },
   });
 
-  const notifications = notificationsRes?.data ?? [];
-  const unreadCount = notificationsRes?.meta?.unread_count ?? 0;
-
-  useEffect(() => {
-    if (!user) {
-      lastSeenNotifIdRef.current = null;
-      return;
-    }
-
-    if (getBrowserNotificationPermission() === 'granted') {
-      void registerWebPushTokenIfConfigured(false);
-    }
-
-    let unsubscribe: (() => void) | undefined;
-    void subscribeForegroundFirebaseMessages((payload) => {
-      const title = payload.notification?.title ?? 'إشعار جديد';
-      const body = payload.notification?.body ?? '';
-      pushToast({ tone: 'info', title, description: body });
-      showBrowserNotification(title, body);
-      void queryClient.invalidateQueries({ queryKey: notifQueryKey });
-    }).then((fn) => {
-      unsubscribe = fn;
-    });
-
-    return () => {
-      unsubscribe?.();
-    };
-  }, [user, notifQueryKey, queryClient, pushToast]);
-
-  useEffect(() => {
-    const latest = notifications[0];
-    if (!latest) return;
-    if (lastSeenNotifIdRef.current === null) {
-      lastSeenNotifIdRef.current = latest.id;
-      return;
-    }
-
-    if (latest.id > lastSeenNotifIdRef.current) {
-      lastSeenNotifIdRef.current = latest.id;
-      if (!latest.is_read) {
-        pushToast({ tone: 'info', title: latest.title, description: latest.body });
-        showBrowserNotification(latest.title, latest.body);
-      }
-    }
-  }, [notifications, pushToast]);
+  const notifications: StoreNotification[] = notificationsQuery.data?.data ?? [];
+  const unreadCount = notificationsQuery.data?.meta?.unread_count ?? 0;
 
   const handleEnableBrowserNotifications = async () => {
+    playNotificationChime();
     await registerWebPushTokenIfConfigured(true);
-    setBrowserPermission(getBrowserNotificationPermission());
+    const nextPerm = getBrowserNotificationPermission();
+    setBrowserPermission(nextPerm);
+    if (nextPerm === 'granted') {
+      pushToast({ tone: 'success', title: 'تم تفعيل تنبيهات المتصفح والصوت بنجاح' });
+    }
   };
 
   const brandName = isSuperAdminPortal
@@ -222,13 +167,11 @@ export function AppShell({
                 className="w-10 h-10 rounded-md object-cover border border-outline-subtle shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
-                {isSuperAdminPortal ? (
-                  <Network className="w-5 h-5" aria-hidden="true" />
-                ) : (
-                  <Store className="w-5 h-5" aria-hidden="true" />
-                )}
-              </div>
+              <img
+                src="/app-logo.png"
+                alt={brandName}
+                className="w-10 h-10 rounded-md object-cover border border-outline-subtle bg-surface-card shrink-0"
+              />
             )}
             <div className="flex flex-col min-w-0">
               <span className="font-headline text-title-md text-on-surface truncate">
@@ -394,89 +337,109 @@ export function AppShell({
               {headerActions}
 
               {canFetchNotifs ? (
-                <div className="relative">
-                  <button
-                    type="button"
-                    aria-label={t('common.notifications')}
-                    onClick={() => setNotifOpen((prev) => !prev)}
-                    className="relative w-10 h-10 rounded-full bg-surface border border-outline-subtle text-on-surface flex items-center justify-center hover:bg-ice-surface transition-colors duration-state-change cursor-pointer"
-                  >
-                    <Bell className="w-5 h-5" aria-hidden="true" />
-                    {unreadCount > 0 ? (
-                      <Badge variant="numeric" className="absolute -top-1 -end-1">
-                        {formatNumber(unreadCount)}
-                      </Badge>
-                    ) : null}
-                  </button>
+                <div className="flex items-center gap-2">
+                  {browserPermission === 'default' ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleEnableBrowserNotifications()}
+                    >
+                      <BellRing className="w-4 h-4 text-primary" aria-hidden="true" />
+                      <span>تفعيل التنبيهات</span>
+                    </Button>
+                  ) : null}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      aria-label={t('common.notifications')}
+                      onClick={() => setNotifOpen((prev) => !prev)}
+                      className="relative w-10 h-10 rounded-full bg-surface border border-outline-subtle text-on-surface flex items-center justify-center hover:bg-ice-surface transition-colors duration-state-change cursor-pointer"
+                    >
+                      <Bell className="w-5 h-5" aria-hidden="true" />
+                      {unreadCount > 0 ? (
+                        <Badge variant="numeric" className="absolute -top-1 -end-1">
+                          {formatNumber(unreadCount)}
+                        </Badge>
+                      ) : null}
+                    </button>
 
-                  {notifOpen ? (
-                    <div className="absolute end-0 mt-2 w-80 bg-surface-card border border-outline-subtle rounded-lg shadow-elevated z-40 overflow-hidden">
-                      <div className="px-4 py-3 border-b border-outline-subtle flex items-center justify-between gap-2 bg-surface">
-                        <span className="font-title text-title-sm text-on-surface">
-                          {t('common.notifications')}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {browserPermission === 'default' ? (
+                    {notifOpen ? (
+                      <div className="absolute end-0 mt-2 w-80 bg-surface-card border border-outline-subtle rounded-lg shadow-elevated z-40 overflow-hidden">
+                        <div className="px-4 py-3 border-b border-outline-subtle flex items-center justify-between gap-2 bg-surface">
+                          <span className="font-title text-title-sm text-on-surface">
+                            {t('common.notifications')}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {browserPermission === 'default' ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleEnableBrowserNotifications()}
+                                className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline cursor-pointer"
+                              >
+                                <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>تنبيهات المتصفح</span>
+                              </button>
+                            ) : null}
                             <button
                               type="button"
-                              onClick={() => void handleEnableBrowserNotifications()}
-                              className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline cursor-pointer"
+                              onClick={() => markAllRead.mutate()}
+                              className="font-label text-label-sm text-secondary hover:underline cursor-pointer"
                             >
-                              <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>تنبيهات المتصفح</span>
+                              {t('common.markAllRead')}
                             </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => markAllRead.mutate()}
-                            className="font-label text-label-sm text-secondary hover:underline cursor-pointer"
-                          >
-                            {t('common.markAllRead')}
-                          </button>
+                          </div>
+                        </div>
+                        <div className="divide-y divide-outline-subtle max-h-72 overflow-y-auto">
+                          {notifications.length === 0 ? (
+                            <p className="p-4 font-body text-body-sm text-on-surface-subtle text-center">
+                              {t('common.noNotifications')}
+                            </p>
+                          ) : (
+                            notifications.map((n) => (
+                              <button
+                                key={n.id}
+                                type="button"
+                                onClick={() => {
+                                  setNotifOpen(false);
+                                  if (n.data?.order_id) {
+                                    navigate(
+                                      isSuperAdminPortal ? '/admin/orders' : '/merchant/orders',
+                                    );
+                                  }
+                                }}
+                                className={`w-full text-start p-3 flex items-start gap-2.5 hover:bg-surface/80 transition-colors cursor-pointer ${
+                                  n.is_read ? 'bg-surface-card' : 'bg-ice-surface/50'
+                                }`}
+                              >
+                                <img
+                                  src="/app-logo.png"
+                                  alt={t('common.brandName')}
+                                  className="w-8 h-8 rounded-md object-cover border border-outline-subtle bg-surface-card shrink-0 mt-0.5"
+                                />
+                                <div className="flex flex-col gap-1 min-w-0 flex-1">
+                                  <span className="font-title text-title-sm text-on-surface">
+                                    {n.title}
+                                  </span>
+                                  {n.tenant_name ? (
+                                    <span className="font-label text-label-sm text-primary">
+                                      {n.tenant_name}
+                                    </span>
+                                  ) : null}
+                                  <span className="font-body text-body-sm text-on-surface-muted">
+                                    {n.body}
+                                  </span>
+                                  <span className="font-body text-body-sm text-on-surface-subtle">
+                                    {formatRelativeTime(n.created_at)}
+                                  </span>
+                                </div>
+                              </button>
+                            ))
+                          )}
                         </div>
                       </div>
-                      <div className="divide-y divide-outline-subtle max-h-72 overflow-y-auto">
-                        {notifications.length === 0 ? (
-                          <p className="p-4 font-body text-body-sm text-on-surface-subtle text-center">
-                            {t('common.noNotifications')}
-                          </p>
-                        ) : (
-                          notifications.map((n) => (
-                            <button
-                              key={n.id}
-                              type="button"
-                              onClick={() => {
-                                setNotifOpen(false);
-                                if (n.data?.order_id) {
-                                  navigate(
-                                    isSuperAdminPortal ? '/admin/orders' : '/merchant/orders',
-                                  );
-                                }
-                              }}
-                              className={`w-full text-start p-3 flex flex-col gap-1 hover:bg-surface/80 transition-colors cursor-pointer ${
-                                n.is_read ? 'bg-surface-card' : 'bg-ice-surface/50'
-                              }`}
-                            >
-                              <span className="font-title text-title-sm text-on-surface">
-                                {n.title}
-                              </span>
-                              {n.tenant_name ? (
-                                <span className="font-label text-label-sm text-primary">
-                                  {n.tenant_name}
-                                </span>
-                              ) : null}
-                              <span className="font-body text-body-sm text-on-surface-muted">
-                                {n.body}
-                              </span>
-                              <span className="font-body text-body-sm text-on-surface-subtle">
-                                {formatRelativeTime(n.created_at)}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
             </div>

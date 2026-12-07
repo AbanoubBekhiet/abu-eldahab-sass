@@ -7,6 +7,7 @@ import { fetchAdminNotificationsApi, fetchAdminOverviewApi } from '@/api/managem
 import { KpiCard, TENANT_STATUS_DISPLAY } from '@/components/management/ManagementShared';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppImage } from '@/components/ui/AppImage';
+import { AppLogo } from '@/components/ui/AppLogo';
 import { ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
@@ -50,9 +51,12 @@ export default function AdminOverviewScreen() {
             </View>
           ) : null}
         </Pressable>
-        <View className="items-end">
-          <Text className="font-headline text-lg text-on-surface">لوحة المشرف العام</Text>
-          <Text className="font-body text-[11px] text-primary">{user?.name}</Text>
+        <View className="flex-row items-center gap-2.5">
+          <View className="items-end">
+            <Text className="font-headline text-lg text-on-surface">لوحة المشرف العام</Text>
+            <Text className="font-body text-[11px] text-primary">{user?.name}</Text>
+          </View>
+          <AppLogo size={36} roundedClassName="rounded-xl" />
         </View>
       </View>
 

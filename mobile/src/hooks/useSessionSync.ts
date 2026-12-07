@@ -37,7 +37,8 @@ export function useSessionSync() {
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const showToast = useToastStore((s) => s.showToast);
   const pushRegisteredRef = useRef<string | null>(null);
-  const lastSeenNotifIdRef = useRef<number | null>(null);
+  const initializedNotifScopeRef = useRef<string | null>(null);
+  const lastSeenNotifIdRef = useRef<number>(0);
 
   const userId = user?.id ?? null;
   const userRole = user?.role ?? null;
@@ -138,7 +139,8 @@ export function useSessionSync() {
 
   useEffect(() => {
     if (!hydrated || !token || !userId) {
-      lastSeenNotifIdRef.current = null;
+      initializedNotifScopeRef.current = null;
+      lastSeenNotifIdRef.current = 0;
       return;
     }
     const key = `${userId}:${token.slice(0, 12)}`;
@@ -165,10 +167,12 @@ export function useSessionSync() {
     (userRole === 'merchant_admin' || userRole === 'staff' || Boolean(user?.impersonating)) &&
     Boolean(user?.tenant?.onboarded_at);
 
+  const notifScopeKey = `${userId ?? 0}:${userRole ?? 'guest'}:${user?.tenant?.id ?? 0}`;
+
   const liveNotifQuery = useQuery<{ data: StoreNotification[]; unread_count: number }>({
     queryKey: ['live-notifications', userId, userRole, user?.tenant?.id ?? null],
     enabled: Boolean(hydrated && token && userId && (isSuperAdminActor || isMerchantActor || (isCustomer && tenantSlug))),
-    refetchInterval: 10_000,
+    refetchInterval: 5_000,
     queryFn: async () => {
       if (isSuperAdminActor) {
         return fetchAdminNotificationsApi();
@@ -182,20 +186,29 @@ export function useSessionSync() {
   });
 
   useEffect(() => {
-    const items = liveNotifQuery.data?.data;
-    if (!items || items.length === 0) return;
+    if (!liveNotifQuery.isSuccess) return;
 
-    const latest = items[0];
-    if (lastSeenNotifIdRef.current === null) {
-      lastSeenNotifIdRef.current = latest.id;
+    const items = liveNotifQuery.data?.data ?? [];
+    const maxId = items.reduce((acc, item) => Math.max(acc, item.id), 0);
+
+    if (initializedNotifScopeRef.current !== notifScopeKey) {
+      initializedNotifScopeRef.current = notifScopeKey;
+      lastSeenNotifIdRef.current = maxId;
       return;
     }
 
-    if (latest.id > lastSeenNotifIdRef.current) {
-      lastSeenNotifIdRef.current = latest.id;
-      if (!latest.is_read) {
-        showToast(latest.title, 'info');
-        void presentLocalNotification(latest.title, latest.body, latest.data);
+    const newlyArrived = items
+      .filter((item) => item.id > lastSeenNotifIdRef.current && !item.is_read)
+      .sort((a, b) => a.id - b.id);
+
+    if (maxId > lastSeenNotifIdRef.current) {
+      lastSeenNotifIdRef.current = maxId;
+    }
+
+    if (newlyArrived.length > 0) {
+      for (const item of newlyArrived) {
+        showToast(item.title, 'info');
+        void presentLocalNotification(item.title, item.body, item.data);
       }
       if (isSuperAdminActor) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.admin.notifications });
@@ -207,7 +220,17 @@ export function useSessionSync() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.notifications(tenantSlug) });
       }
     }
-  }, [liveNotifQuery.data, isSuperAdminActor, isMerchantActor, tenantSlug, user?.tenant?.id, queryClient, showToast]);
+  }, [
+    liveNotifQuery.isSuccess,
+    liveNotifQuery.data,
+    notifScopeKey,
+    isSuperAdminActor,
+    isMerchantActor,
+    tenantSlug,
+    user?.tenant?.id,
+    queryClient,
+    showToast,
+  ]);
 
   return { configQuery };
 }
