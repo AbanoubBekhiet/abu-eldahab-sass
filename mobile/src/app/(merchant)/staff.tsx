@@ -112,7 +112,9 @@ export default function MerchantStaffScreen() {
       <ScreenHeader
         title="فريق العمل (السب أدمن)"
         subtitle="إدارة حسابات الموظفين المصرح لهم"
-        onBack={() => router.replace('/(merchant)/more')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+        }
       />
 
       <ScrollView

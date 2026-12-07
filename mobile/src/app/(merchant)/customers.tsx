@@ -72,19 +72,27 @@ export default function MerchantCustomersScreen() {
         </View>
       </View>
 
-      <View className="flex-row items-center justify-between border-t border-outline-subtle pt-2.5">
-        <AppButton
-          label={item.status === 'active' ? 'إيقاف الحساب' : 'تفعيل الحساب'}
-          size="sm"
-          variant={item.status === 'active' ? 'outline' : 'primary'}
-          loading={statusMutation.isPending}
-          onPress={() =>
-            statusMutation.mutate({
-              id: item.id,
-              status: item.status === 'active' ? 'suspended' : 'active',
-            })
-          }
-        />
+      <View className="flex-row items-center justify-between border-t border-outline-subtle pt-2.5 gap-2">
+        <View className="flex-row gap-2">
+          <AppButton
+            label={item.status === 'active' ? 'إيقاف الحساب' : 'تفعيل الحساب'}
+            size="sm"
+            variant={item.status === 'active' ? 'outline' : 'primary'}
+            loading={statusMutation.isPending}
+            onPress={() =>
+              statusMutation.mutate({
+                id: item.id,
+                status: item.status === 'active' ? 'suspended' : 'active',
+              })
+            }
+          />
+          <AppButton
+            label="سجل الطلبات"
+            size="sm"
+            variant="secondary"
+            onPress={() => router.push(`/(merchant)/customer/${item.id}`)}
+          />
+        </View>
         <Text className="font-body text-xs text-on-surface-subtle">
           {formatNumber(item.orders_count)} طلب • {formatCurrency(item.total_spent)}
         </Text>
@@ -97,7 +105,9 @@ export default function MerchantCustomersScreen() {
       <ScreenHeader
         title="عملاء المتجر"
         subtitle="إدارة حسابات العملاء المسجلين"
-        onBack={() => router.replace('/(merchant)/more')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+        }
       />
 
       <View className="px-4 pt-3 pb-2">

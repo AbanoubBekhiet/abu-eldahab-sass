@@ -48,7 +48,7 @@ export function MerchantOrdersPage() {
   const currency = user?.tenant?.currency ?? 'ج.م';
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [transitionNote, setTransitionNote] = useState('');
   const [cancelDialogOrder, setCancelDialogOrder] = useState<OrderSummary | null>(null);

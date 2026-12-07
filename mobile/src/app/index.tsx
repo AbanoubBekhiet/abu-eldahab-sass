@@ -31,14 +31,14 @@ export default function IndexGate() {
   }
 
   if (user.role === 'super_admin' && !user.impersonating) {
-    return <Redirect href="/(admin)" />;
+    return <Redirect href="/(admin)/(tabs)" />;
   }
 
   if (user.role === 'merchant_admin' || user.role === 'staff' || user.impersonating) {
     if (user.tenant && !user.tenant.onboarded_at) {
       return <Redirect href="/(merchant)/onboarding" />;
     }
-    return <Redirect href="/(merchant)" />;
+    return <Redirect href="/(merchant)/(tabs)" />;
   }
 
   return <Redirect href="/(tabs)" />;

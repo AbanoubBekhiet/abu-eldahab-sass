@@ -43,7 +43,7 @@ export default function MerchantOrdersScreen() {
   const showToast = useToastStore((s) => s.showToast);
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [detailOrder, setDetailOrder] = useState<OrderSummary | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -176,8 +176,8 @@ export default function MerchantOrdersScreen() {
           selected={statusFilter}
           onSelect={setStatusFilter}
           items={[
-            { value: 'all', label: 'الكل' },
             { value: 'pending', label: 'قيد الانتظار' },
+            { value: 'all', label: 'الكل' },
             { value: 'confirmed', label: 'مؤكد' },
             { value: 'preparing', label: 'تجهيز' },
             { value: 'out_for_delivery', label: 'التوصيل' },

@@ -57,7 +57,9 @@ export default function AdminAuditLogsScreen() {
       <ScreenHeader
         title="سجل التدقيق"
         subtitle="جميع الحركات المسجلة على المنصة"
-        onBack={() => router.replace('/(admin)/settings')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(admin)/(tabs)/settings')
+        }
       />
       {logsQuery.isLoading ? (
         <View className="p-4 gap-3">

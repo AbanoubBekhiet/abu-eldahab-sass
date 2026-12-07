@@ -16,6 +16,7 @@ export const queryKeys = {
       ['merchant', 'active-carts', params] as const,
     customers: (params?: Record<string, unknown>) => ['merchant', 'customers', params] as const,
     customer: (id: number | string) => ['merchant', 'customers', id] as const,
+    customerOrders: (id: number | string) => ['merchant', 'customers', id, 'orders'] as const,
     staff: ['merchant', 'staff'] as const,
   },
   admin: {

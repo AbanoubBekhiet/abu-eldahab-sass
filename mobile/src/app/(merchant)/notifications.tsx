@@ -46,7 +46,9 @@ export default function MerchantNotificationsScreen() {
       <ScreenHeader
         title="إشعارات المتجر"
         subtitle="الطلبات والعملاء الجدد والتنبيهات"
-        onBack={() => router.replace('/(merchant)/more')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+        }
       />
 
       <ScrollView

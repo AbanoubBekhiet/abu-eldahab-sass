@@ -2,6 +2,8 @@
 
 use App\Enums\TenantStatus;
 use App\Enums\UserRole;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\StoreNotification;
 use App\Models\Tenant;
 use App\Models\User;
@@ -170,4 +172,61 @@ it('requires delivery address and map location on customer registration and isol
     $this->withHeaders(['Authorization' => '', 'X-Tenant-Slug' => 'store-two'])
         ->postJson('/api/v1/storefront/auth/register', $payload)
         ->assertCreated();
+
+    // Direct returning customer login without X-Tenant-Slug header resolves tenant automatically
+    auth()->forgetGuards();
+    $this->withHeaders(['Authorization' => ''])
+        ->postJson('/api/v1/auth/customer-login', [
+            'identifier' => '+201088776655',
+            'password' => 'secret123',
+            'device_name' => 'mobile-test',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.user.tenant.slug', 'store-two');
+});
+
+it('exposes merchant today sales kpis and paginated customer orders with items', function (): void {
+    $tenant = Tenant::factory()->create(['slug' => 'orders-hist-store', 'status' => TenantStatus::Active, 'onboarded_at' => now()]);
+    $merchant = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'hist-merchant@test.local']);
+    $merchant->assignRole(UserRole::MerchantAdmin->value);
+
+    $customer = User::factory()->create(['tenant_id' => $tenant->id, 'phone' => '+201077776666']);
+    $customer->assignRole(UserRole::Customer->value);
+
+    $order = Order::query()->create([
+        'tenant_id' => $tenant->id,
+        'user_id' => $customer->id,
+        'order_number' => 'ORD-HIST-1',
+        'subtotal' => 150,
+        'delivery_fee' => 20,
+        'discount_amount' => 0,
+        'total' => 170,
+        'shipping_address_snapshot' => ['area' => 'سموحة', 'street' => 'فوزي معاذ'],
+        'customer_name_snapshot' => $customer->name,
+        'customer_phone_snapshot' => $customer->phone,
+        'placed_at' => now(),
+    ]);
+
+    OrderItem::query()->create([
+        'tenant_id' => $tenant->id,
+        'order_id' => $order->id,
+        'product_name_snapshot' => 'أرز بلدي',
+        'unit_price' => 50,
+        'quantity' => 3,
+        'line_total' => 150,
+    ]);
+
+    Sanctum::actingAs($merchant);
+
+    $this->getJson('/api/v1/merchant/overview')
+        ->assertOk()
+        ->assertJsonPath('data.kpis.today_sales', 170)
+        ->assertJsonPath('data.kpis.orders_today_count', 1);
+
+    $this->getJson("/api/v1/merchant/customers/{$customer->id}/orders?per_page=10")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.order_number', 'ORD-HIST-1')
+        ->assertJsonCount(1, 'data.0.items')
+        ->assertJsonPath('meta.total', 1);
 });

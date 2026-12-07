@@ -88,7 +88,7 @@ export default function AdminOverviewScreen() {
             <View className="rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
               <View className="flex-row items-center justify-between">
                 <Pressable
-                  onPress={() => router.push('/(admin)/tenants')}
+                  onPress={() => router.navigate('/(admin)/(tabs)/tenants')}
                   className="flex-row items-center gap-1"
                 >
                   <ArrowLeft size={14} color={palette.primary} />

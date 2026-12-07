@@ -274,6 +274,58 @@ describe('Phase 3 Merchant Portal Flows', () => {
           status: 200,
         });
       }
+      if (url.includes('/merchant/customers/55/orders')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 900,
+                tenant_id: 2,
+                order_number: 'TZ-4821',
+                status: 'delivered',
+                payment_method: 'cod',
+                delivery_slot: 'instant',
+                scheduled_at: null,
+                subtotal: 300,
+                delivery_fee: 15,
+                discount_amount: 0,
+                total: 315,
+                customer_id: 55,
+                customer_name: 'أحمد المنصوري',
+                customer_phone: '+201024589120',
+                shipping_address: {
+                  label: 'المنزل',
+                  city: 'الإسكندرية',
+                  area: 'سموحة',
+                  street: 'شارع فوزي معاذ',
+                },
+                notes: 'ملاحظة اختبارية',
+                cancellation_reason: null,
+                placed_at: '2026-12-05T10:00:00Z',
+                delivered_at: null,
+                cancelled_at: null,
+                items_count: 1,
+                items: [
+                  {
+                    id: 1,
+                    product_id: 10,
+                    product_variant_id: null,
+                    name: 'عسل نحل طبيعي',
+                    variant_label: null,
+                    sku: null,
+                    unit_price: 300,
+                    quantity: 1,
+                    line_total: 300,
+                  },
+                ],
+                status_history: [],
+              },
+            ],
+            meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
+          }),
+          { status: 200 },
+        );
+      }
       if (url.includes('/merchant/customers/55')) {
         return new Response(
           JSON.stringify({
@@ -362,5 +414,9 @@ describe('Phase 3 Merchant Portal Flows', () => {
 
     expect(await screen.findByText('#TZ-4821')).toBeInTheDocument();
     expect(screen.getByText('المنزل')).toBeInTheDocument();
+
+    // Expand order inline to verify full order details render
+    await user.click(screen.getByRole('button', { name: /#TZ-4821/ }));
+    expect(await screen.findByText('عسل نحل طبيعي')).toBeInTheDocument();
   });
 });

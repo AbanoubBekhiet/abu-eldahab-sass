@@ -59,7 +59,9 @@ export default function MerchantActiveCartsScreen() {
       <ScreenHeader
         title="السلال النشطة"
         subtitle="العملاء الذين لديهم منتجات في السلة حالياً"
-        onBack={() => router.replace('/(merchant)/more')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+        }
       />
       {cartsQuery.isLoading ? (
         <View className="p-4 gap-3">

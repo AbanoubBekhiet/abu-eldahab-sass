@@ -147,7 +147,9 @@ export default function MerchantSettingsScreen() {
       <ScreenHeader
         title="إعدادات المتجر"
         subtitle="بيانات المتجر والألوان ورسوم التوصيل"
-        onBack={() => router.replace('/(merchant)/more')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+        }
       />
 
       <KeyboardAvoidingView

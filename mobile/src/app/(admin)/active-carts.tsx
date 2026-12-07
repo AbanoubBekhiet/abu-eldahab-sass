@@ -56,7 +56,9 @@ export default function AdminActiveCartsScreen() {
       <ScreenHeader
         title="السلال النشطة"
         subtitle="متابعة سلال الشراء عبر جميع المتاجر"
-        onBack={() => router.replace('/(admin)/settings')}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(admin)/(tabs)/settings')
+        }
       />
       {cartsQuery.isLoading ? (
         <View className="p-4 gap-3">

@@ -28,16 +28,23 @@ export function toEnglishDigits(input: string): string {
   return input.replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_INDIC_MAP[ch] ?? ch);
 }
 
-export function formatNumber(value: number): string {
-  return toEnglishDigits(new Intl.NumberFormat('en-US').format(value));
+export function formatNumber(value: number | string | null | undefined): string {
+  const numeric = typeof value === 'number' ? value : Number(value);
+  const safe = Number.isFinite(numeric) ? numeric : 0;
+  return toEnglishDigits(new Intl.NumberFormat('en-US').format(safe));
 }
 
-export function formatCurrency(amount: number, currency = 'ج.م'): string {
+export function formatCurrency(
+  amount: number | string | null | undefined,
+  currency = 'ج.م',
+): string {
+  const numeric = typeof amount === 'number' ? amount : Number(amount);
+  const safe = Number.isFinite(numeric) ? numeric : 0;
   const formatted = toEnglishDigits(
     new Intl.NumberFormat('en-US', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
-    }).format(amount),
+    }).format(safe),
   );
   return `${formatted} ${currency === 'EGP' ? 'ج.م' : currency}`;
 }

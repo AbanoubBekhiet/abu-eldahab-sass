@@ -110,6 +110,48 @@ class StorefrontAuthController extends Controller
         ]);
     }
 
+    public function loginDirect(LoginCustomerRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $identifier = $validated['identifier'];
+
+        /** @var User|null $user */
+        $user = User::query()
+            ->withoutGlobalScopes()
+            ->with(['tenant'])
+            ->whereHas('roles', fn ($q) => $q->where('name', UserRole::Customer->value))
+            ->where(function ($q) use ($identifier): void {
+                $q->where('phone', $identifier)->orWhere('email', $identifier);
+            })
+            ->first();
+
+        if ($user === null || ! Hash::check($validated['password'], $user->password)) {
+            return response()->json(['message' => 'بيانات الدخول غير صحيحة.'], 401);
+        }
+
+        if (! $user->isActive()) {
+            return response()->json(['message' => 'تم إيقاف حسابك. يرجى التواصل مع إدارة المتجر.'], 403);
+        }
+
+        if ($user->tenant !== null && $user->tenant->isSuspended()) {
+            return response()->json([
+                'code' => 'TENANT_SUSPENDED',
+                'message' => 'هذه المنصة موقوفة حالياً.',
+                'tenant_name' => $user->tenant->app_name,
+                'suspension_reason' => $user->tenant->suspension_reason,
+            ], 403);
+        }
+
+        $token = $user->createToken($validated['device_name'] ?? 'mobile-app', ['storefront'])->plainTextToken;
+
+        return response()->json([
+            'data' => [
+                'user' => new AuthUserResource($user->load(['roles', 'tenant.media'])),
+                'token' => $token,
+            ],
+        ]);
+    }
+
     public function logout(Request $request): Response
     {
         $bearer = $request->bearerToken();

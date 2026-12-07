@@ -96,11 +96,11 @@ export default function TabsLayout() {
   }
 
   if (user.role === 'super_admin' && !user.impersonating) {
-    return <Redirect href="/(admin)" />;
+    return <Redirect href="/(admin)/(tabs)" />;
   }
 
   if (user.role === 'merchant_admin' || user.role === 'staff' || user.impersonating) {
-    return <Redirect href="/(merchant)" />;
+    return <Redirect href="/(merchant)/(tabs)" />;
   }
 
   if (!tenantSlug) {

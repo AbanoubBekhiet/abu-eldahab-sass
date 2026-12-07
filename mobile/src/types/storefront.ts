@@ -239,7 +239,7 @@ export interface StaffMember {
   name: string;
   email: string | null;
   phone: string | null;
-  role: UserRole;
+  role?: UserRole;
   status: UserStatus;
   created_at: string | null;
 }
@@ -250,9 +250,16 @@ export interface CustomerListItem {
   phone: string | null;
   email: string | null;
   status: UserStatus;
+  default_area?: string | null;
   orders_count: number;
   total_spent: number;
   created_at: string | null;
+}
+
+export interface CustomerDetail {
+  customer: CustomerListItem;
+  addresses: CustomerAddress[];
+  orders: OrderSummary[];
 }
 
 export interface ActiveCartItemEntry {
@@ -357,14 +364,18 @@ export interface AuditLogItem {
 
 export interface MerchantOverviewData {
   kpis: {
+    total_revenue: number;
     today_sales: number;
     orders_today_count: number;
+    active_orders_count: number;
     pending_orders_count: number;
-    active_carts_count: number;
-    low_stock_products_count: number;
+    total_products_count: number;
+    low_stock_count: number;
+    total_categories_count: number;
     total_customers_count: number;
+    active_carts_count: number;
   };
-  weekly_series: {
+  weekly_revenue?: {
     date: string;
     label: string;
     revenue: number;

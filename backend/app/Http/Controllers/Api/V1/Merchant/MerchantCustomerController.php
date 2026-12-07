@@ -76,6 +76,28 @@ class MerchantCustomerController extends Controller
         ]);
     }
 
+    public function orders(Request $request, User $customer): JsonResponse
+    {
+        Gate::authorize('viewCustomer', $customer);
+
+        $orders = Order::query()
+            ->where('user_id', $customer->id)
+            ->with(['items', 'statusHistories.changedBy:id,name'])
+            ->withCount('items')
+            ->latest('placed_at')
+            ->paginate($request->integer('per_page', 10));
+
+        return response()->json([
+            'data' => OrderResource::collection($orders),
+            'meta' => [
+                'current_page' => $orders->currentPage(),
+                'last_page' => $orders->lastPage(),
+                'per_page' => $orders->perPage(),
+                'total' => $orders->total(),
+            ],
+        ]);
+    }
+
     public function updateStatus(Request $request, User $customer): JsonResponse
     {
         Gate::authorize('updateCustomerStatus', $customer);

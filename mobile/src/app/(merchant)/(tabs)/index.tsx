@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Bell, ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Bell } from 'lucide-react-native';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchMerchantOverviewApi } from '@/api/managementApi';
@@ -70,16 +70,24 @@ export default function MerchantOverviewScreen() {
         ) : (
           <>
             <View className="flex-row flex-wrap gap-3 justify-between">
-              <KpiCard label="مبيعات اليوم" value={formatCurrency(data.kpis.today_sales)} />
+              <KpiCard
+                label="مبيعات اليوم"
+                value={formatCurrency(data.kpis.today_sales)}
+                sublabel={`إجمالي الإيرادات: ${formatCurrency(data.kpis.total_revenue)}`}
+              />
               <KpiCard
                 label="طلبات قيد الانتظار"
                 value={formatNumber(data.kpis.pending_orders_count)}
                 sublabel={`طلبات اليوم: ${formatNumber(data.kpis.orders_today_count)}`}
               />
-              <KpiCard label="السلال النشطة" value={formatNumber(data.kpis.active_carts_count)} />
+              <KpiCard
+                label="السلال النشطة"
+                value={formatNumber(data.kpis.active_carts_count)}
+                sublabel={`الطلبات الجارية: ${formatNumber(data.kpis.active_orders_count)}`}
+              />
               <KpiCard
                 label="نواقص المخزون"
-                value={formatNumber(data.kpis.low_stock_products_count)}
+                value={formatNumber(data.kpis.low_stock_count)}
                 sublabel={`العملاء: ${formatNumber(data.kpis.total_customers_count)}`}
               />
             </View>
@@ -88,7 +96,7 @@ export default function MerchantOverviewScreen() {
             <View className="rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
               <View className="flex-row items-center justify-between">
                 <Pressable
-                  onPress={() => router.push('/(merchant)/orders')}
+                  onPress={() => router.navigate('/(merchant)/(tabs)/orders')}
                   className="flex-row items-center gap-1"
                 >
                   <ArrowLeft size={14} color={palette.primary} />

@@ -30,6 +30,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
     // Dashboard & Super Admin Auth (no public merchant registration)
     Route::prefix('auth')->group(function (): void {
         Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
+        Route::post('customer-login', [StorefrontAuthController::class, 'loginDirect'])->middleware('throttle:auth');
 
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('logout', [AuthController::class, 'logout']);
@@ -96,6 +97,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
 
             Route::get('customers', [MerchantCustomerController::class, 'index']);
             Route::get('customers/{customer}', [MerchantCustomerController::class, 'show']);
+            Route::get('customers/{customer}/orders', [MerchantCustomerController::class, 'orders']);
             Route::patch('customers/{customer}/status', [MerchantCustomerController::class, 'updateStatus']);
 
             Route::middleware('merchant_admin')->group(function (): void {

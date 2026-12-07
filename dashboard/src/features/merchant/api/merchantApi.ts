@@ -336,6 +336,19 @@ export async function fetchCustomerDetailApi(customerId: number): Promise<Custom
   return res.data;
 }
 
+export async function fetchCustomerOrdersApi(
+  customerId: number,
+  params?: { page?: number; per_page?: number },
+): Promise<ApiResponse<OrderSummary[], PaginationMeta>> {
+  const qs = buildQuery({
+    page: params?.page,
+    per_page: params?.per_page ?? 10,
+  });
+  return apiRequest<ApiResponse<OrderSummary[], PaginationMeta>>(
+    `/merchant/customers/${customerId}/orders${qs}`,
+  );
+}
+
 export async function updateCustomerStatusApi(
   customerId: number,
   status: UserStatus,

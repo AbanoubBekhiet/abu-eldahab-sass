@@ -85,6 +85,18 @@ export async function loginCustomer(payload: {
   return res.data;
 }
 
+export async function loginCustomerDirect(payload: {
+  identifier: string;
+  password: string;
+  device_name?: string;
+}): Promise<{ user: CustomerUser; token: string }> {
+  const res = await apiRequest<ApiResponse<{ user: CustomerUser; token: string }>>(
+    '/auth/customer-login',
+    { method: 'POST', body: payload, skipAuth: true },
+  );
+  return res.data;
+}
+
 export async function registerCustomer(payload: {
   name: string;
   phone: string;

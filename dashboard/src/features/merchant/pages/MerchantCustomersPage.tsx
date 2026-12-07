@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, MapPin, Phone, ShieldBan, ShieldCheck } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  History,
+  MapPin,
+  Phone,
+  ShieldBan,
+  ShieldCheck,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/layout/AppShell';
 import {
@@ -18,6 +26,7 @@ import {
   type DataTableColumnDef,
 } from '@/components/ui';
 import { useAuthMe } from '@/features/auth/hooks/useAuth';
+import { OrderDetailContent } from '@/features/shared/OrderDetailContent';
 import { ORDER_STATUS_BADGE, ORDER_STATUS_CLASSES } from '@/features/shared/orderDisplay';
 import { ApiError } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
@@ -26,6 +35,7 @@ import { useUiStore } from '@/stores/uiStore';
 import type { CustomerItem, UserStatus } from '@/types/api';
 import {
   fetchCustomerDetailApi,
+  fetchCustomerOrdersApi,
   fetchCustomersApi,
   updateCustomerStatusApi,
 } from '../api/merchantApi';
@@ -40,6 +50,7 @@ export function MerchantCustomersPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+  const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [statusActionTarget, setStatusActionTarget] = useState<{
     customer: CustomerItem;
     nextStatus: UserStatus;
@@ -81,6 +92,27 @@ export function MerchantCustomersPage() {
     queryFn: () => fetchCustomerDetailApi(selectedCustomerId as number),
     enabled: selectedCustomerId !== null,
   });
+
+  const customerOrdersQuery = useInfiniteQuery({
+    queryKey: queryKeys.merchant.customerOrders(selectedCustomerId ?? 'none'),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      fetchCustomerOrdersApi(selectedCustomerId as number, { page: pageParam, per_page: 10 }),
+    getNextPageParam: (lastPage) =>
+      lastPage.meta && lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
+    enabled: selectedCustomerId !== null,
+  });
+
+  const customerOrders = useMemo(
+    () =>
+      customerOrdersQuery.data?.pages.flatMap((pageData) =>
+        Array.isArray(pageData.data) ? pageData.data : [],
+      ) ?? [],
+    [customerOrdersQuery.data],
+  );
+  const customerOrdersMeta = customerOrdersQuery.data?.pages[0]?.meta;
 
   const statusMutation = useMutation({
     mutationFn: ({ customerId, status }: { customerId: number; status: UserStatus }) =>
@@ -188,7 +220,10 @@ export function MerchantCustomersPage() {
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setSelectedCustomerId(customer.id)}
+              onClick={() => {
+                setExpandedOrderId(null);
+                setSelectedCustomerId(customer.id);
+              }}
             >
               <History className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>سجل الطلبات</span>
@@ -335,44 +370,81 @@ export function MerchantCustomersPage() {
               )}
             </div>
 
-            {/* Orders History */}
+            {/* Orders History with Infinite Scroll + Click-to-Expand */}
             <div className="flex flex-col gap-2">
-              <h3 className="font-headline text-title-sm text-on-surface">
-                الطلبات الأخيرة ({formatNumber(customerDetail.orders.length)})
+              <h3 className="font-headline text-title-sm text-on-surface tabular-nums">
+                سجل طلبات العميل ({formatNumber(customerOrdersMeta?.total ?? customerOrders.length)}
+                )
               </h3>
-              {customerDetail.orders.length === 0 ? (
+              {customerOrdersQuery.isLoading ? (
+                <TableSkeleton rows={4} />
+              ) : customerOrdersQuery.isError ? (
+                <ErrorState onRetry={() => void customerOrdersQuery.refetch()} />
+              ) : customerOrders.length === 0 ? (
                 <EmptyState
                   title="لا توجد طلبات لهذا العميل"
                   subtitle="لم يقم هذا العميل بإرسال طلبات بعد."
                 />
               ) : (
-                <div className="divide-y divide-outline-subtle border border-outline-subtle rounded-md bg-surface">
-                  {customerDetail.orders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="p-3 flex items-center justify-between gap-2 flex-wrap"
-                    >
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-title text-title-sm text-on-surface tabular-nums">
-                          #{order.order_number}
-                        </span>
-                        <span className="font-body text-body-sm text-on-surface-subtle">
-                          {formatDateTime(order.placed_at)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant={ORDER_STATUS_BADGE[order.status]}
-                          className={ORDER_STATUS_CLASSES[order.status].badge}
+                <div className="flex flex-col gap-2">
+                  {customerOrders.map((order) => {
+                    const isExpanded = expandedOrderId === order.id;
+                    return (
+                      <div
+                        key={order.id}
+                        className="border border-outline-subtle rounded-lg bg-surface overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                          aria-expanded={isExpanded}
+                          className="w-full p-3 flex items-center justify-between gap-2 flex-wrap hover:bg-surface-subtle/60 transition-colors cursor-pointer text-start"
                         >
-                          {t(`orderStatus.${order.status}`)}
-                        </Badge>
-                        <span className="font-headline text-title-sm text-primary tabular-nums">
-                          {formatCurrency(order.total, currency)}
-                        </span>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-title text-title-sm text-on-surface tabular-nums">
+                              #{order.order_number}
+                            </span>
+                            <span className="font-body text-body-sm text-on-surface-subtle">
+                              {formatDateTime(order.placed_at)}
+                              {order.items_count !== undefined
+                                ? ` • ${formatNumber(order.items_count)} منتج`
+                                : ''}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge
+                              variant={ORDER_STATUS_BADGE[order.status] ?? 'neutral'}
+                              className={ORDER_STATUS_CLASSES[order.status]?.badge}
+                            >
+                              {t(`orderStatus.${order.status}`)}
+                            </Badge>
+                            <span className="font-headline text-title-sm text-primary tabular-nums">
+                              {formatCurrency(order.total, currency)}
+                            </span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-on-surface-subtle" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-on-surface-subtle" />
+                            )}
+                          </div>
+                        </button>
+
+                        {isExpanded ? (
+                          <div className="border-t border-outline-subtle bg-surface-card p-3">
+                            <OrderDetailContent order={order} currency={currency} />
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
+
+                  <InfiniteScrollSentinel
+                    hasNextPage={customerOrdersQuery.hasNextPage}
+                    isFetchingNextPage={customerOrdersQuery.isFetchingNextPage}
+                    onLoadMore={() => void customerOrdersQuery.fetchNextPage()}
+                    totalLoaded={customerOrders.length}
+                    totalCount={customerOrdersMeta?.total}
+                  />
                 </div>
               )}
             </div>

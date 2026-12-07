@@ -75,7 +75,7 @@ export function ImpersonationBanner() {
       await finishImpersonation(res.user);
       queryClient.clear();
       showToast('تم إنهاء جلسة الانتحال والعودة لحساب المشرف العام', 'info');
-      router.replace('/(admin)');
+      router.replace('/(admin)/(tabs)');
     } catch (err) {
       showToast(extractErrorMessage(err, 'تعذر إنهاء جلسة الانتحال'), 'error');
     } finally {

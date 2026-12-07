@@ -40,6 +40,10 @@ export const queryKeys = {
     activeCarts: (tenantId: number | null) => ['merchant', 'active-carts', tenantId] as const,
     customers: (tenantId: number | null, params?: Record<string, unknown>) =>
       ['merchant', 'customers', tenantId, params] as const,
+    customer: (tenantId: number | null, id: number | string) =>
+      ['merchant', 'customer', tenantId, id] as const,
+    customerOrders: (tenantId: number | null, id: number | string) =>
+      ['merchant', 'customer-orders', tenantId, id] as const,
     staff: (tenantId: number | null) => ['merchant', 'staff', tenantId] as const,
     settings: (tenantId: number | null) => ['merchant', 'settings', tenantId] as const,
   },

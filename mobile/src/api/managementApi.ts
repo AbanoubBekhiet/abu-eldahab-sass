@@ -6,6 +6,7 @@ import type {
   AuditLogItem,
   AuthUser,
   CategoryItem,
+  CustomerDetail,
   CustomerListItem,
   MerchantOverviewData,
   OrderStatus,
@@ -421,6 +422,24 @@ export async function fetchMerchantCustomersApi(params?: {
     status: params?.status,
   });
   return apiRequest<ApiResponse<CustomerListItem[], PaginationMeta>>(`/merchant/customers${qs}`);
+}
+
+export async function fetchMerchantCustomerDetailApi(customerId: number): Promise<CustomerDetail> {
+  const res = await apiRequest<ApiResponse<CustomerDetail>>(`/merchant/customers/${customerId}`);
+  return res.data;
+}
+
+export async function fetchMerchantCustomerOrdersApi(
+  customerId: number,
+  params?: { page?: number; per_page?: number },
+): Promise<ApiResponse<OrderSummary[], PaginationMeta>> {
+  const qs = buildQuery({
+    page: params?.page,
+    per_page: params?.per_page ?? 10,
+  });
+  return apiRequest<ApiResponse<OrderSummary[], PaginationMeta>>(
+    `/merchant/customers/${customerId}/orders${qs}`,
+  );
 }
 
 export async function updateMerchantCustomerStatusApi(
