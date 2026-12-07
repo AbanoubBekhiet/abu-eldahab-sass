@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   Banknote,
   BarChart3,
   Bell,
+  BellRing,
   FolderTree,
   LogOut,
   Menu,
@@ -23,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { Badge, Button } from '@/components/ui';
 import {
   useAuthMe,
@@ -31,6 +32,12 @@ import {
   useStopImpersonationMutation,
 } from '@/features/auth/hooks/useAuth';
 import { apiRequest } from '@/lib/api';
+import {
+  getBrowserNotificationPermission,
+  registerWebPushTokenIfConfigured,
+  showBrowserNotification,
+  subscribeForegroundFirebaseMessages,
+} from '@/lib/firebaseMessaging';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import { useUiStore } from '@/stores/uiStore';
@@ -98,13 +105,17 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: user } = useAuthMe();
   const logoutMutation = useLogoutMutation();
   const stopImpersonation = useStopImpersonationMutation();
   const mobileSidebarOpen = useUiStore((s) => s.mobileSidebarOpen);
   const setMobileSidebarOpen = useUiStore((s) => s.setMobileSidebarOpen);
+  const pushToast = useUiStore((s) => s.pushToast);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [browserPermission, setBrowserPermission] = useState(getBrowserNotificationPermission);
+  const lastSeenNotifIdRef = useRef<number | null>(null);
 
   const isSuperAdminPortal = user?.role === 'super_admin' && !user.impersonating;
   const isMerchantOnboarded = Boolean(user?.tenant?.onboarded_at);
@@ -115,27 +126,80 @@ export function AppShell({
     ? SUPER_ADMIN_NAV
     : getMerchantNav(isMerchantOnboarded, isMerchantAdminOrImpersonating);
 
-  const canFetchMerchantNotifs = !isSuperAdminPortal && isMerchantOnboarded && Boolean(user);
+  const canFetchNotifs = Boolean(user) && (isSuperAdminPortal || isMerchantOnboarded);
+  const notifQueryKey = isSuperAdminPortal
+    ? queryKeys.admin.notifications
+    : queryKeys.merchant.notifications;
+  const notifEndpoint = isSuperAdminPortal ? '/admin/notifications' : '/merchant/notifications';
+  const notifReadEndpoint = isSuperAdminPortal
+    ? '/admin/notifications/read-all'
+    : '/merchant/notifications/read-all';
 
   const { data: notificationsRes } = useQuery({
-    queryKey: queryKeys.merchant.notifications,
+    queryKey: notifQueryKey,
     queryFn: () =>
-      apiRequest<ApiResponse<StoreNotification[], { unread_count: number }>>(
-        '/merchant/notifications',
-      ),
-    enabled: canFetchMerchantNotifs,
-    refetchInterval: 30_000,
+      apiRequest<ApiResponse<StoreNotification[], { unread_count: number }>>(notifEndpoint),
+    enabled: canFetchNotifs,
+    refetchInterval: 8_000,
   });
 
   const markAllRead = useMutation({
-    mutationFn: () => apiRequest<void>('/merchant/notifications/read-all', { method: 'POST' }),
+    mutationFn: () => apiRequest<void>(notifReadEndpoint, { method: 'POST' }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.merchant.notifications });
+      void queryClient.invalidateQueries({ queryKey: notifQueryKey });
     },
   });
 
   const notifications = notificationsRes?.data ?? [];
   const unreadCount = notificationsRes?.meta?.unread_count ?? 0;
+
+  useEffect(() => {
+    if (!user) {
+      lastSeenNotifIdRef.current = null;
+      return;
+    }
+
+    if (getBrowserNotificationPermission() === 'granted') {
+      void registerWebPushTokenIfConfigured(false);
+    }
+
+    let unsubscribe: (() => void) | undefined;
+    void subscribeForegroundFirebaseMessages((payload) => {
+      const title = payload.notification?.title ?? 'إشعار جديد';
+      const body = payload.notification?.body ?? '';
+      pushToast({ tone: 'info', title, description: body });
+      showBrowserNotification(title, body);
+      void queryClient.invalidateQueries({ queryKey: notifQueryKey });
+    }).then((fn) => {
+      unsubscribe = fn;
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
+  }, [user, notifQueryKey, queryClient, pushToast]);
+
+  useEffect(() => {
+    const latest = notifications[0];
+    if (!latest) return;
+    if (lastSeenNotifIdRef.current === null) {
+      lastSeenNotifIdRef.current = latest.id;
+      return;
+    }
+
+    if (latest.id > lastSeenNotifIdRef.current) {
+      lastSeenNotifIdRef.current = latest.id;
+      if (!latest.is_read) {
+        pushToast({ tone: 'info', title: latest.title, description: latest.body });
+        showBrowserNotification(latest.title, latest.body);
+      }
+    }
+  }, [notifications, pushToast]);
+
+  const handleEnableBrowserNotifications = async () => {
+    await registerWebPushTokenIfConfigured(true);
+    setBrowserPermission(getBrowserNotificationPermission());
+  };
 
   const brandName = isSuperAdminPortal
     ? t('common.brandName')
@@ -329,7 +393,7 @@ export function AppShell({
 
               {headerActions}
 
-              {canFetchMerchantNotifs ? (
+              {canFetchNotifs ? (
                 <div className="relative">
                   <button
                     type="button"
@@ -347,17 +411,29 @@ export function AppShell({
 
                   {notifOpen ? (
                     <div className="absolute end-0 mt-2 w-80 bg-surface-card border border-outline-subtle rounded-lg shadow-elevated z-40 overflow-hidden">
-                      <div className="px-4 py-3 border-b border-outline-subtle flex items-center justify-between bg-surface">
+                      <div className="px-4 py-3 border-b border-outline-subtle flex items-center justify-between gap-2 bg-surface">
                         <span className="font-title text-title-sm text-on-surface">
                           {t('common.notifications')}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => markAllRead.mutate()}
-                          className="font-label text-label-sm text-secondary hover:underline cursor-pointer"
-                        >
-                          {t('common.markAllRead')}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {browserPermission === 'default' ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleEnableBrowserNotifications()}
+                              className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline cursor-pointer"
+                            >
+                              <BellRing className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>تنبيهات المتصفح</span>
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => markAllRead.mutate()}
+                            className="font-label text-label-sm text-secondary hover:underline cursor-pointer"
+                          >
+                            {t('common.markAllRead')}
+                          </button>
+                        </div>
                       </div>
                       <div className="divide-y divide-outline-subtle max-h-72 overflow-y-auto">
                         {notifications.length === 0 ? (
@@ -366,22 +442,36 @@ export function AppShell({
                           </p>
                         ) : (
                           notifications.map((n) => (
-                            <div
+                            <button
                               key={n.id}
-                              className={`p-3 flex flex-col gap-1 ${
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                if (n.data?.order_id) {
+                                  navigate(
+                                    isSuperAdminPortal ? '/admin/orders' : '/merchant/orders',
+                                  );
+                                }
+                              }}
+                              className={`w-full text-start p-3 flex flex-col gap-1 hover:bg-surface/80 transition-colors cursor-pointer ${
                                 n.is_read ? 'bg-surface-card' : 'bg-ice-surface/50'
                               }`}
                             >
                               <span className="font-title text-title-sm text-on-surface">
                                 {n.title}
                               </span>
+                              {n.tenant_name ? (
+                                <span className="font-label text-label-sm text-primary">
+                                  {n.tenant_name}
+                                </span>
+                              ) : null}
                               <span className="font-body text-body-sm text-on-surface-muted">
                                 {n.body}
                               </span>
                               <span className="font-body text-body-sm text-on-surface-subtle">
                                 {formatRelativeTime(n.created_at)}
                               </span>
-                            </div>
+                            </button>
                           ))
                         )}
                       </div>

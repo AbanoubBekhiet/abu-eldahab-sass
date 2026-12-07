@@ -16,6 +16,8 @@ class StoreNotificationResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'tenant_id' => $this->tenant_id,
+            'tenant_name' => $this->relationLoaded('tenant') ? $this->tenant?->app_name : null,
             'type' => $this->type,
             'title' => $this->title,
             'body' => $this->body,

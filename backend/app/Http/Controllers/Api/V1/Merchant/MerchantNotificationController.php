@@ -5,17 +5,24 @@ namespace App\Http\Controllers\Api\V1\Merchant;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StoreNotificationResource;
 use App\Models\StoreNotification;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class MerchantNotificationController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+
         $notifications = StoreNotification::query()
-            ->whereNull('user_id')
+            ->where(function ($q) use ($user): void {
+                $q->where('user_id', $user->id)->orWhereNull('user_id');
+            })
             ->latest('created_at')
-            ->limit(30)
+            ->limit(40)
             ->get();
 
         return response()->json([
@@ -26,10 +33,15 @@ class MerchantNotificationController extends Controller
         ]);
     }
 
-    public function markAllRead(): Response
+    public function markAllRead(Request $request): Response
     {
+        /** @var User $user */
+        $user = $request->user();
+
         StoreNotification::query()
-            ->whereNull('user_id')
+            ->where(function ($q) use ($user): void {
+                $q->where('user_id', $user->id)->orWhereNull('user_id');
+            })
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 

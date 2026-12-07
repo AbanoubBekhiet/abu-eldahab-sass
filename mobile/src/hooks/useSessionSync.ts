@@ -1,17 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import { fetchAuthMeApi, fetchMaintenanceStatusApi } from '@/api/managementApi';
+import {
+  fetchAuthMeApi,
+  fetchMaintenanceStatusApi,
+  fetchAdminNotificationsApi,
+  fetchMerchantNotificationsWithCountApi,
+  registerManagementPushTokenApi,
+} from '@/api/managementApi';
 import {
   fetchCart,
+  fetchNotifications,
   fetchProfile,
   fetchStorefrontConfig,
-  registerPushToken,
 } from '@/api/storefrontApi';
-import { registerForPushNotificationsAsync } from '@/lib/notifications';
+import {
+  presentLocalNotification,
+  registerForPushNotificationsAsync,
+} from '@/lib/notifications';
 import { queryKeys } from '@/lib/queryKeys';
 import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
+import { useToastStore } from '@/stores/toastStore';
+import type { StoreNotification } from '@/types/storefront';
 
 export function useSessionSync() {
   const queryClient = useQueryClient();
@@ -24,7 +35,9 @@ export function useSessionSync() {
   const setMaintenanceMode = useSessionStore((s) => s.setMaintenanceMode);
   const clearCart = useCartStore((s) => s.clearCart);
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
+  const showToast = useToastStore((s) => s.showToast);
   const pushRegisteredRef = useRef<string | null>(null);
+  const lastSeenNotifIdRef = useRef<number | null>(null);
 
   const userId = user?.id ?? null;
   const userRole = user?.role ?? null;
@@ -124,18 +137,77 @@ export function useSessionSync() {
   }, [hydrated, isCustomer, tenantSlug, token, setUser, clearCart, replaceFromServer, queryClient]);
 
   useEffect(() => {
-    if (!hydrated || !isCustomer || !tenantSlug || !token) return;
-    const key = `${tenantSlug}:${token.slice(0, 12)}`;
+    if (!hydrated || !token || !userId) {
+      lastSeenNotifIdRef.current = null;
+      return;
+    }
+    const key = `${userId}:${token.slice(0, 12)}`;
     if (pushRegisteredRef.current === key) return;
     pushRegisteredRef.current = key;
 
-    void registerForPushNotificationsAsync().then((res) => {
-      if (res) {
-        return registerPushToken(res.token, res.platform).catch(() => undefined);
+    void registerForPushNotificationsAsync().then(async (tokens) => {
+      for (const item of tokens) {
+        try {
+          await registerManagementPushTokenApi({
+            token: item.token,
+            platform: item.platform,
+            token_type: item.tokenType,
+          });
+        } catch {
+          // Ignore individual token registration failure
+        }
       }
-      return undefined;
     });
-  }, [hydrated, isCustomer, tenantSlug, token]);
+  }, [hydrated, token, userId]);
+
+  const isSuperAdminActor = userRole === 'super_admin' && !user?.impersonating;
+  const isMerchantActor =
+    (userRole === 'merchant_admin' || userRole === 'staff' || Boolean(user?.impersonating)) &&
+    Boolean(user?.tenant?.onboarded_at);
+
+  const liveNotifQuery = useQuery<{ data: StoreNotification[]; unread_count: number }>({
+    queryKey: ['live-notifications', userId, userRole, user?.tenant?.id ?? null],
+    enabled: Boolean(hydrated && token && userId && (isSuperAdminActor || isMerchantActor || (isCustomer && tenantSlug))),
+    refetchInterval: 10_000,
+    queryFn: async () => {
+      if (isSuperAdminActor) {
+        return fetchAdminNotificationsApi();
+      }
+      if (isMerchantActor) {
+        return fetchMerchantNotificationsWithCountApi();
+      }
+      const res = await fetchNotifications();
+      return { data: res.data, unread_count: res.unread_count };
+    },
+  });
+
+  useEffect(() => {
+    const items = liveNotifQuery.data?.data;
+    if (!items || items.length === 0) return;
+
+    const latest = items[0];
+    if (lastSeenNotifIdRef.current === null) {
+      lastSeenNotifIdRef.current = latest.id;
+      return;
+    }
+
+    if (latest.id > lastSeenNotifIdRef.current) {
+      lastSeenNotifIdRef.current = latest.id;
+      if (!latest.is_read) {
+        showToast(latest.title, 'info');
+        void presentLocalNotification(latest.title, latest.body, latest.data);
+      }
+      if (isSuperAdminActor) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.notifications });
+      } else if (isMerchantActor) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.merchant.notifications(user?.tenant?.id ?? null),
+        });
+      } else if (tenantSlug) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.notifications(tenantSlug) });
+      }
+    }
+  }, [liveNotifQuery.data, isSuperAdminActor, isMerchantActor, tenantSlug, user?.tenant?.id, queryClient, showToast]);
 
   return { configQuery };
 }

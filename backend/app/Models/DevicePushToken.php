@@ -2,20 +2,18 @@
 
 namespace App\Models;
 
-use App\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DevicePushToken extends Model
 {
-    use BelongsToTenant;
-
     /** @var list<string> */
     protected $fillable = [
         'tenant_id',
         'user_id',
         'expo_push_token',
         'platform',
+        'token_type',
         'last_used_at',
     ];
 
@@ -27,6 +25,12 @@ class DevicePushToken extends Model
         return [
             'last_used_at' => 'datetime',
         ];
+    }
+
+    /** @return BelongsTo<Tenant, $this> */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
     }
 
     /** @return BelongsTo<User, $this> */

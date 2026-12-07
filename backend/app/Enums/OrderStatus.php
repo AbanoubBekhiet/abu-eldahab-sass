@@ -31,4 +31,16 @@ enum OrderStatus: string
     {
         return in_array($next, $this->allowedTransitions(), true);
     }
+
+    public function labelAr(): string
+    {
+        return match ($this) {
+            self::Pending => 'قيد الانتظار',
+            self::Confirmed => 'مؤكد',
+            self::Preparing => 'جاري التجهيز',
+            self::OutForDelivery => 'في الطريق للتوصيل',
+            self::Delivered => 'تم التوصيل',
+            self::Cancelled => 'ملغي',
+        };
+    }
 }

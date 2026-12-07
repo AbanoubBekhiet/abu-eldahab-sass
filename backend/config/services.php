@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID', 'tatbeky'),
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+        'credentials_json' => env('FIREBASE_SERVICE_ACCOUNT_JSON'),
+        'web_vapid_key' => env('FIREBASE_WEB_VAPID_KEY'),
+    ],
+
 ];

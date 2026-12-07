@@ -3,7 +3,10 @@ import { useRouter } from 'expo-router';
 import { ArrowLeft, Bell } from 'lucide-react-native';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchMerchantOverviewApi } from '@/api/managementApi';
+import {
+  fetchMerchantNotificationsWithCountApi,
+  fetchMerchantOverviewApi,
+} from '@/api/managementApi';
 import { KpiCard } from '@/components/management/ManagementShared';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { ErrorState, SkeletonBox } from '@/components/ui/StateViews';
@@ -25,6 +28,14 @@ export default function MerchantOverviewScreen() {
     queryFn: fetchMerchantOverviewApi,
   });
 
+  const notifQuery = useQuery({
+    queryKey: queryKeys.merchant.notifications(tenantId),
+    queryFn: fetchMerchantNotificationsWithCountApi,
+    enabled: Boolean(tenantId),
+    refetchInterval: 15_000,
+  });
+  const unreadCount = notifQuery.data?.unread_count ?? 0;
+
   const data = overviewQuery.data;
 
   return (
@@ -32,10 +43,17 @@ export default function MerchantOverviewScreen() {
       <View className="border-b border-outline-subtle bg-surface-card px-4 py-3 flex-row items-center justify-between">
         <Pressable
           onPress={() => router.push('/merchant/notifications')}
-          className="h-10 w-10 items-center justify-center rounded-full border border-outline-subtle bg-surface"
+          className="relative h-10 w-10 items-center justify-center rounded-full border border-outline-subtle bg-surface"
           accessibilityLabel="الإشعارات"
         >
           <Bell size={18} color={palette.primary} />
+          {unreadCount > 0 ? (
+            <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-error items-center justify-center px-1">
+              <Text className="font-headline text-[10px] text-white">
+                {formatNumber(unreadCount)}
+              </Text>
+            </View>
+          ) : null}
         </Pressable>
         <View className="items-end">
           <Text className="font-headline text-base text-on-surface">

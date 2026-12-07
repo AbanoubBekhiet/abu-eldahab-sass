@@ -5,15 +5,19 @@ namespace App\Actions\Merchant;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Events\OrderStatusUpdated;
-use App\Jobs\SendOrderNotificationJob;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
+use App\Services\OrderNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class UpdateOrderStatusAction
 {
+    public function __construct(
+        private readonly OrderNotificationService $notificationService,
+    ) {}
+
     public function execute(
         Order $order,
         OrderStatus $nextStatus,
@@ -22,7 +26,7 @@ class UpdateOrderStatusAction
         ?string $note = null,
         ?string $cancellationReason = null,
     ): Order {
-        return DB::transaction(function () use ($order, $nextStatus, $actor, $paymentStatus, $note, $cancellationReason): Order {
+        $result = DB::transaction(function () use ($order, $nextStatus, $actor, $paymentStatus, $note, $cancellationReason): array {
             $current = $order->status;
 
             if ($current !== $nextStatus && ! $current->canTransitionTo($nextStatus)) {
@@ -63,18 +67,20 @@ class UpdateOrderStatusAction
                 ]);
 
                 OrderStatusUpdated::dispatch($order, $current, $nextStatus);
-
-                SendOrderNotificationJob::dispatch(
-                    orderId: $order->id,
-                    tenantId: $order->tenant_id,
-                    eventType: 'order_status',
-                    title: "تحديث حالة الطلب {$order->order_number}",
-                    body: "تغيرت حالة طلبك إلى: {$nextStatus->value}",
-                    recipientUserId: $order->user_id,
-                );
             }
 
-            return $order->fresh(['items', 'statusHistories.changedBy']) ?? $order;
+            return [
+                'order' => $order->fresh(['items', 'statusHistories.changedBy']) ?? $order,
+                'changed' => $current !== $nextStatus,
+            ];
         });
+
+        /** @var Order $freshOrder */
+        $freshOrder = $result['order'];
+        if ($result['changed']) {
+            $this->notificationService->notifyOrderStatusUpdated($freshOrder, $nextStatus);
+        }
+
+        return $freshOrder;
     }
 }

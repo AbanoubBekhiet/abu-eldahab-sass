@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Api\V1\Storefront;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StoreNotificationResource;
-use App\Models\DevicePushToken;
 use App\Models\StoreNotification;
 use App\Models\User;
+use App\Services\PushNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -45,24 +45,23 @@ class StorefrontNotificationController extends Controller
         return response()->noContent();
     }
 
-    public function registerPushToken(Request $request): JsonResponse
+    public function registerPushToken(Request $request, PushNotificationService $pushService): JsonResponse
     {
         /** @var User $customer */
         $customer = $request->user();
         $validated = $request->validate([
-            'expo_push_token' => ['required', 'string', 'max:255'],
-            'platform' => ['required', 'in:ios,android'],
+            'token' => ['required_without:expo_push_token', 'string', 'max:512'],
+            'expo_push_token' => ['required_without:token', 'string', 'max:512'],
+            'platform' => ['required', 'in:ios,android,web'],
+            'token_type' => ['sometimes', 'in:expo,fcm'],
         ]);
 
-        DevicePushToken::query()->updateOrCreate(
-            [
-                'user_id' => $customer->id,
-                'expo_push_token' => $validated['expo_push_token'],
-            ],
-            [
-                'platform' => $validated['platform'],
-                'last_used_at' => now(),
-            ]
+        $tokenValue = (string) ($validated['token'] ?? $validated['expo_push_token']);
+        $pushService->registerTokenForUser(
+            user: $customer,
+            token: $tokenValue,
+            platform: (string) $validated['platform'],
+            tokenType: $validated['token_type'] ?? null,
         );
 
         return response()->json(['message' => 'Push token registered.']);

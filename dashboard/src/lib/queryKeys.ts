@@ -22,6 +22,7 @@ export const queryKeys = {
   admin: {
     all: ['admin'] as const,
     overview: ['admin', 'overview'] as const,
+    notifications: ['admin', 'notifications'] as const,
     tenants: (params?: Record<string, unknown>) => ['admin', 'tenants', params] as const,
     tenant: (id: number | string) => ['admin', 'tenants', id] as const,
     rentPayments: (params?: Record<string, unknown>) => ['admin', 'rent-payments', params] as const,

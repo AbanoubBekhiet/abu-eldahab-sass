@@ -211,6 +211,8 @@ export interface OrderSummary {
 
 export interface StoreNotification {
   id: number;
+  tenant_id?: number;
+  tenant_name?: string | null;
   type: string;
   title: string;
   body: string;

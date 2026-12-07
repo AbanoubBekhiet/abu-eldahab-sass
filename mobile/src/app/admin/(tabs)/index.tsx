@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Store } from 'lucide-react-native';
+import { ArrowLeft, Bell, Store } from 'lucide-react-native';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchAdminOverviewApi } from '@/api/managementApi';
+import { fetchAdminNotificationsApi, fetchAdminOverviewApi } from '@/api/managementApi';
 import { KpiCard, TENANT_STATUS_DISPLAY } from '@/components/management/ManagementShared';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppImage } from '@/components/ui/AppImage';
@@ -24,13 +24,36 @@ export default function AdminOverviewScreen() {
     queryFn: fetchAdminOverviewApi,
   });
 
+  const notifQuery = useQuery({
+    queryKey: queryKeys.admin.notifications,
+    queryFn: fetchAdminNotificationsApi,
+    refetchInterval: 15_000,
+  });
+  const unreadCount = notifQuery.data?.unread_count ?? 0;
+
   const data = overviewQuery.data;
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['top']}>
       <View className="border-b border-outline-subtle bg-surface-card px-4 py-3 flex-row items-center justify-between">
-        <Text className="font-body text-xs text-primary">{user?.name}</Text>
-        <Text className="font-headline text-lg text-on-surface">لوحة المشرف العام</Text>
+        <Pressable
+          onPress={() => router.push('/admin/notifications')}
+          accessibilityLabel="الإشعارات"
+          className="relative h-10 w-10 items-center justify-center rounded-full border border-outline-subtle bg-surface"
+        >
+          <Bell size={18} color={palette.primary} />
+          {unreadCount > 0 ? (
+            <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-error items-center justify-center px-1">
+              <Text className="font-headline text-[10px] text-white">
+                {formatNumber(unreadCount)}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+        <View className="items-end">
+          <Text className="font-headline text-lg text-on-surface">لوحة المشرف العام</Text>
+          <Text className="font-body text-[11px] text-primary">{user?.name}</Text>
+        </View>
       </View>
 
       <ScrollView

@@ -684,4 +684,56 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
     expect(screen.getByText('المنصة في وضع الصيانة حالياً')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'إعادة التحقق من الخدمة' })).toBeInTheDocument();
   });
+
+  it('shows notification bell and unread order alerts for super admin in AppShell', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/admin/notifications/read-all')) {
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/admin/notifications')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 50,
+                tenant_id: 2,
+                tenant_name: 'سوبر ماركت الخير',
+                type: 'order_created',
+                title: 'طلب جديد #ORD-00050',
+                body: 'طلب جديد بقيمة 240 ج.م',
+                data: { order_id: 50 },
+                is_read: false,
+                read_at: null,
+                created_at: '2026-12-07T04:00:00Z',
+              },
+            ],
+            meta: { unread_count: 1 },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/admin/settings')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              support_email: 'support@tatbeky.app',
+              support_phone: null,
+              maintenance_mode: false,
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: superAdminUser }), { status: 200 });
+    });
+
+    renderPage(<AdminSettingsPage />, superAdminUser);
+
+    const bellButton = await screen.findByRole('button', { name: 'الإشعارات' });
+    await user.click(bellButton);
+    expect(await screen.findByText('طلب جديد #ORD-00050')).toBeInTheDocument();
+    expect(screen.getByText('سوبر ماركت الخير')).toBeInTheDocument();
+  });
 });

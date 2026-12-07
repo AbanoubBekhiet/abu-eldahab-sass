@@ -9,7 +9,6 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Events\OrderCreated;
-use App\Jobs\SendOrderNotificationJob;
 use App\Models\Cart;
 use App\Models\CustomerAddress;
 use App\Models\Order;
@@ -19,11 +18,16 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\OrderNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutOrderAction
 {
+    public function __construct(
+        private readonly OrderNotificationService $notificationService,
+    ) {}
+
     /**
      * Atomically place an order from the customer's active cart, locking stock rows.
      *
@@ -31,7 +35,7 @@ class CheckoutOrderAction
      */
     public function execute(Tenant $tenant, User $customer, array $payload): Order
     {
-        return DB::transaction(function () use ($tenant, $customer, $payload): Order {
+        $order = DB::transaction(function () use ($tenant, $customer, $payload): Order {
             $cart = Cart::query()
                 ->with(['items'])
                 ->where('user_id', $customer->id)
@@ -161,17 +165,13 @@ class CheckoutOrderAction
             ]);
 
             OrderCreated::dispatch($order);
-            SendOrderNotificationJob::dispatch(
-                orderId: $order->id,
-                tenantId: $tenant->id,
-                eventType: 'order_created',
-                title: "طلب جديد {$order->order_number}",
-                body: "تم استلام طلب جديد بقيمة {$order->total} {$tenant->currency} من {$customer->name}",
-                recipientUserId: null,
-            );
 
             return $order->load(['items', 'statusHistories.changedBy']);
         });
+
+        $this->notificationService->notifyOrderCreated($order, $tenant, $customer);
+
+        return $order;
     }
 
     /**

@@ -18,20 +18,22 @@ if (Platform.OS !== 'web') {
   }
 }
 
-export async function registerForPushNotificationsAsync(): Promise<{
+export interface RegisteredDeviceToken {
   token: string;
   platform: 'ios' | 'android';
-} | null> {
+  tokenType: 'expo' | 'fcm';
+}
+
+export async function registerForPushNotificationsAsync(): Promise<RegisteredDeviceToken[]> {
   if (Platform.OS === 'web') {
-    return null;
+    return [];
   }
 
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('orders', {
         name: 'تحديثات الطلبات',
-        // AndroidImportance.DEFAULT === 3
-        importance: 3 as Parameters<typeof Notifications.setNotificationChannelAsync>[1]['importance'],
+        importance: 4 as Parameters<typeof Notifications.setNotificationChannelAsync>[1]['importance'],
       });
     }
 
@@ -44,25 +46,77 @@ export async function registerForPushNotificationsAsync(): Promise<{
     }
 
     if (finalStatus !== 'granted') {
-      return null;
+      return [];
     }
 
-    const projectId =
-      Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    const platform: 'ios' | 'android' = Platform.OS === 'ios' ? 'ios' : 'android';
+    const collected: RegisteredDeviceToken[] = [];
 
-    const pushToken = await Notifications.getExpoPushTokenAsync(
-      projectId ? { projectId } : undefined,
-    );
-
-    if (!pushToken.data) {
-      return null;
+    // Try native FCM/APNs device push token (used with Firebase google-services.json)
+    try {
+      const deviceToken = await Notifications.getDevicePushTokenAsync();
+      if (typeof deviceToken?.data === 'string' && deviceToken.data.trim() !== '') {
+        collected.push({
+          token: deviceToken.data,
+          platform,
+          tokenType: 'fcm',
+        });
+      }
+    } catch {
+      // Simulator / Expo Go fallback below
     }
 
-    return {
-      token: pushToken.data,
-      platform: Platform.OS === 'ios' ? 'ios' : 'android',
-    };
+    // Try Expo push token as well
+    try {
+      const projectId =
+        Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+      const expoToken = await Notifications.getExpoPushTokenAsync(
+        projectId ? { projectId } : undefined,
+      );
+      if (typeof expoToken?.data === 'string' && expoToken.data.trim() !== '') {
+        collected.push({
+          token: expoToken.data,
+          platform,
+          tokenType: 'expo',
+        });
+      }
+    } catch {
+      // Ignore if EAS projectId is unavailable
+    }
+
+    return collected;
   } catch {
-    return null;
+    return [];
+  }
+}
+
+export async function presentLocalNotification(
+  title: string,
+  body: string,
+  data?: Record<string, unknown> | null,
+): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body, dir: 'rtl', lang: 'ar' });
+      } catch {
+        // Ignore browser notification failure
+      }
+    }
+    return;
+  }
+
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: 'default',
+        data: (data ?? {}) as Record<string, unknown>,
+      },
+      trigger: null,
+    });
+  } catch {
+    // Ignore unsupported runtime errors
   }
 }

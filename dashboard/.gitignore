@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Environment & Firebase Web Push config
+.env
+.env.*
+!.env.example
+public/firebase-messaging-sw.js
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

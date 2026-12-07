@@ -80,6 +80,34 @@ export interface TenantsListMeta extends PaginationMeta {
   };
 }
 
+export async function registerManagementPushTokenApi(payload: {
+  token: string;
+  platform: 'ios' | 'android' | 'web';
+  token_type?: 'expo' | 'fcm';
+}): Promise<void> {
+  await apiRequest<void>('/auth/push-tokens', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function fetchAdminNotificationsApi(): Promise<{
+  data: StoreNotification[];
+  unread_count: number;
+}> {
+  const res = await apiRequest<ApiResponse<StoreNotification[], { unread_count: number }>>(
+    '/admin/notifications',
+  );
+  return {
+    data: res.data,
+    unread_count: res.meta?.unread_count ?? res.data.filter((n) => !n.is_read).length,
+  };
+}
+
+export async function markAdminNotificationsReadApi(): Promise<void> {
+  await apiRequest<void>('/admin/notifications/read-all', { method: 'POST' });
+}
+
 export async function fetchAdminOverviewApi(): Promise<AdminOverviewData> {
   const res = await apiRequest<ApiResponse<AdminOverviewData>>('/admin/overview');
   return res.data;
@@ -282,6 +310,19 @@ export async function fetchMerchantOverviewApi(): Promise<MerchantOverviewData> 
 export async function fetchMerchantNotificationsApi(): Promise<StoreNotification[]> {
   const res = await apiRequest<ApiResponse<StoreNotification[]>>('/merchant/notifications');
   return res.data;
+}
+
+export async function fetchMerchantNotificationsWithCountApi(): Promise<{
+  data: StoreNotification[];
+  unread_count: number;
+}> {
+  const res = await apiRequest<ApiResponse<StoreNotification[], { unread_count: number }>>(
+    '/merchant/notifications',
+  );
+  return {
+    data: res.data,
+    unread_count: res.meta?.unread_count ?? res.data.filter((n) => !n.is_read).length,
+  };
 }
 
 export async function markMerchantNotificationsReadApi(): Promise<void> {

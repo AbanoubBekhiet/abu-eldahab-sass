@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AdminNotificationController;
 use App\Http\Controllers\Api\V1\Admin\AdminOversightController;
 use App\Http\Controllers\Api\V1\Admin\AdminOverviewController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
 use App\Http\Controllers\Api\V1\Admin\AdminTenantController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\PushTokenController;
 use App\Http\Controllers\Api\V1\Merchant\MerchantCartController;
 use App\Http\Controllers\Api\V1\Merchant\MerchantCategoryController;
 use App\Http\Controllers\Api\V1\Merchant\MerchantCustomerController;
@@ -35,6 +37,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('logout', [AuthController::class, 'logout']);
             Route::get('me', [AuthController::class, 'me']);
+            Route::post('push-tokens', [PushTokenController::class, 'store']);
+            Route::delete('push-tokens', [PushTokenController::class, 'destroy']);
         });
     });
 
@@ -59,6 +63,8 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
 
         Route::get('settings', [AdminSettingsController::class, 'index']);
         Route::patch('settings', [AdminSettingsController::class, 'update']);
+        Route::get('notifications', [AdminNotificationController::class, 'index']);
+        Route::post('notifications/read-all', [AdminNotificationController::class, 'markAllRead']);
     });
 
     // Merchant Portal Routes (merchant_admin, staff, or impersonating super_admin)

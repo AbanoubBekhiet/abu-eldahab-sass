@@ -5,12 +5,17 @@ use App\Enums\OrderStatus;
 use App\Enums\TenantStatus;
 use App\Enums\UserRole;
 use App\Models\Cart;
+use App\Models\Category;
+use App\Models\CustomerAddress;
+use App\Models\DevicePushToken;
 use App\Models\Order;
 use App\Models\PlatformSetting;
+use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\TenantRentPayment;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
@@ -210,4 +215,122 @@ it('returns monthly rent overview and per-store oversight stats for orders and a
     $cartStats = collect($cartsRes->json('meta.store_stats'))->keyBy('tenant_id');
     expect($cartStats[$storeB->id]['active_carts_count'])->toBe(1)
         ->and($cartStats[$storeA->id]['active_carts_count'])->toBe(0);
+});
+
+it('notifies super admin, merchant admin, staff on new order and notifies customer on status update with push tokens', function (): void {
+    Http::fake([
+        'https://exp.host/*' => Http::response(['data' => ['status' => 'ok']], 200),
+    ]);
+
+    $superAdmin = User::factory()->create(['tenant_id' => null, 'email' => 'notif-super@saas.test']);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    $tenant = Tenant::factory()->create([
+        'slug' => 'notif-store',
+        'app_name' => 'متجر التنبيهات',
+        'status' => TenantStatus::Active,
+        'onboarded_at' => now(),
+    ]);
+    $merchant = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'notif-merchant@saas.test']);
+    $merchant->assignRole(UserRole::MerchantAdmin->value);
+    $staff = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'notif-staff@saas.test']);
+    $staff->assignRole(UserRole::Staff->value);
+    $customer = User::factory()->create(['tenant_id' => $tenant->id]);
+    $customer->assignRole(UserRole::Customer->value);
+
+    $address = CustomerAddress::factory()->create([
+        'tenant_id' => $tenant->id,
+        'user_id' => $customer->id,
+    ]);
+    $category = Category::factory()->create(['tenant_id' => $tenant->id]);
+    $product = Product::factory()->create([
+        'tenant_id' => $tenant->id,
+        'category_id' => $category->id,
+        'price' => 45,
+        'stock_quantity' => 10,
+    ]);
+
+    Sanctum::actingAs($superAdmin);
+    $this->postJson('/api/v1/auth/push-tokens', [
+        'token' => 'fcm-web-token-super-admin-123',
+        'platform' => 'web',
+    ])->assertOk();
+
+    auth()->forgetGuards();
+    Sanctum::actingAs($staff);
+    $this->postJson('/api/v1/auth/push-tokens', [
+        'token' => 'ExponentPushToken[staff-device-1]',
+        'platform' => 'android',
+    ])->assertOk();
+
+    expect(DevicePushToken::query()->where('user_id', $superAdmin->id)->value('tenant_id'))->toBeNull()
+        ->and(DevicePushToken::query()->where('user_id', $staff->id)->value('token_type'))->toBe('expo');
+
+    auth()->forgetGuards();
+    Sanctum::actingAs($customer);
+    $this->postJson('/api/v1/auth/push-tokens', [
+        'token' => 'ExponentPushToken[customer-device-1]',
+        'platform' => 'ios',
+    ])->assertOk();
+
+    $this->postJson('/api/v1/storefront/cart/items', [
+        'product_id' => $product->id,
+        'quantity' => 2,
+    ], ['X-Tenant-Slug' => 'notif-store'])->assertOk();
+
+    $checkoutRes = $this->postJson('/api/v1/storefront/checkout', [
+        'address_id' => $address->id,
+        'delivery_slot' => 'instant',
+        'payment_method' => 'cod',
+    ], ['X-Tenant-Slug' => 'notif-store'])->assertCreated();
+
+    $orderId = $checkoutRes->json('data.id');
+
+    // Super admin sees order notification
+    auth()->forgetGuards();
+    Sanctum::actingAs($superAdmin);
+    $this->getJson('/api/v1/admin/notifications')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.type', 'order_created')
+        ->assertJsonPath('data.0.tenant_name', 'متجر التنبيهات')
+        ->assertJsonPath('meta.unread_count', 1);
+
+    // Merchant admin sees notification
+    auth()->forgetGuards();
+    Sanctum::actingAs($merchant);
+    $this->getJson('/api/v1/merchant/notifications')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('meta.unread_count', 1);
+
+    // Staff employee sees independent notification and marks their own read without affecting merchant admin
+    auth()->forgetGuards();
+    Sanctum::actingAs($staff);
+    $this->getJson('/api/v1/merchant/notifications')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('meta.unread_count', 1);
+
+    $this->postJson('/api/v1/merchant/notifications/read-all')->assertNoContent();
+    $this->getJson('/api/v1/merchant/notifications')->assertJsonPath('meta.unread_count', 0);
+
+    // Staff updates status -> customer receives Arabic status notification
+    $this->patchJson("/api/v1/merchant/orders/{$orderId}/status", [
+        'status' => OrderStatus::Preparing->value,
+    ])->assertOk();
+
+    auth()->forgetGuards();
+    Sanctum::actingAs($merchant);
+    $this->getJson('/api/v1/merchant/notifications')->assertJsonPath('meta.unread_count', 1);
+
+    auth()->forgetGuards();
+    Sanctum::actingAs($customer);
+    $this->getJson('/api/v1/storefront/notifications', ['X-Tenant-Slug' => 'notif-store'])
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.type', 'order_status')
+        ->assertJsonPath('data.0.data.status_label', 'جاري التجهيز');
+
+    Http::assertSent(fn ($req) => str_contains($req->url(), 'exp.host'));
 });
