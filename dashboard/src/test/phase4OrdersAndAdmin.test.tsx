@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminOrdersPage } from '@/features/admin/pages/AdminOrdersPage';
+import { AdminSettingsPage } from '@/features/admin/pages/AdminSettingsPage';
+import { AdminTenantProfilePage } from '@/features/admin/pages/AdminTenantProfilePage';
 import { AdminTenantsPage } from '@/features/admin/pages/AdminTenantsPage';
 import { MerchantActiveCartsPage } from '@/features/merchant/pages/MerchantActiveCartsPage';
 import { MerchantOrdersPage } from '@/features/merchant/pages/MerchantOrdersPage';
@@ -393,5 +395,158 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
     expect(await screen.findByText('#TZ-9001')).toBeInTheDocument();
     expect(screen.getByText('وضع القراءة فقط')).toBeInTheDocument();
     expect(screen.getByText('سوبر ماركت الخير')).toBeInTheDocument();
+  });
+
+  it('renders dedicated tenant profile and records monthly rent payment', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/sanctum/csrf-cookie')) {
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/rent-payments')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              rent_payment: {
+                id: 1,
+                billing_month: '2026-12',
+                amount: 1200,
+                is_paid: true,
+                paid_at: '2026-12-07T00:00:00Z',
+                note: 'سداد شهري',
+                recorded_by_name: 'مدير المنصة',
+                updated_at: '2026-12-07T00:00:00Z',
+              },
+              tenant: {
+                id: 2,
+                uuid: 'uuid-2',
+                slug: 'alkhair',
+                app_name: 'سوبر ماركت الخير',
+                status: 'active',
+                logo_url: null,
+                logo_thumb_url: null,
+                colors: { primary: '#1B365D', secondary: '#005A9C', accent: '#60C1E5' },
+                phone: '+201004829130',
+                whatsapp: null,
+                email: 'ops@alkhair.eg',
+                address: 'سموحة',
+                delivery_area: 'سموحة',
+                social_links: {},
+                products_count: 18,
+                orders_count: 42,
+                total_sales: 12400,
+                current_month: '2026-12',
+                current_month_rent_paid: true,
+                onboarded_at: '2026-12-05T00:00:00Z',
+                suspended_at: null,
+                suspension_reason: null,
+                created_at: null,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/admin/tenants/2')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              tenant: {
+                id: 2,
+                uuid: 'uuid-2',
+                slug: 'alkhair',
+                app_name: 'سوبر ماركت الخير',
+                status: 'active',
+                logo_url: null,
+                logo_thumb_url: null,
+                colors: { primary: '#1B365D', secondary: '#005A9C', accent: '#60C1E5' },
+                phone: '+201004829130',
+                whatsapp: null,
+                email: 'ops@alkhair.eg',
+                address: 'سموحة',
+                delivery_area: 'سموحة',
+                social_links: {},
+                products_count: 18,
+                orders_count: 42,
+                total_sales: 12400,
+                current_month: '2026-12',
+                current_month_rent_paid: false,
+                onboarded_at: '2026-12-05T00:00:00Z',
+                suspended_at: null,
+                suspension_reason: null,
+                created_at: null,
+              },
+              staff: [],
+              stats: {
+                products_count: 18,
+                categories_count: 4,
+                orders_count: 42,
+                carts_count: 2,
+                customers_count: 35,
+                total_sales: 12400,
+              },
+              current_month: '2026-12',
+              rent_payments: [],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: superAdminUser }), { status: 200 });
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    client.setQueryData(queryKeys.auth.me, superAdminUser);
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/admin/tenants/2']}>
+          <Routes>
+            <Route path="/admin/tenants/:id" element={<AdminTenantProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('بروفايل المنصة: سوبر ماركت الخير')).toBeInTheDocument();
+    expect(screen.getByText('متابعة سداد الإيجار الشهري')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'حفظ حالة السداد' }));
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([req]) =>
+          req.toString().includes('/admin/tenants/2/rent-payments'),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it('omits platform_name and default_currency fields in AdminSettingsPage', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/admin/settings')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              support_email: 'support@tatbeky.app',
+              support_phone: '01000000000',
+              maintenance_mode: false,
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: superAdminUser }), { status: 200 });
+    });
+
+    renderPage(<AdminSettingsPage />, superAdminUser);
+
+    expect(await screen.findByText('الإعدادات العامة للمنصة')).toBeInTheDocument();
+    expect(screen.queryByLabelText('اسم المنصة')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('العملة الافتراضية')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('بريد الدعم الفني')).toBeInTheDocument();
   });
 });

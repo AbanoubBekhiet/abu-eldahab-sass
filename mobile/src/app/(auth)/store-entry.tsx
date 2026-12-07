@@ -1,9 +1,7 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Store } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Search, Store } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,14 +12,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchPublicStores, fetchStorefrontConfig } from '@/api/storefrontApi';
-import { AppButton } from '@/components/ui/AppButton';
+import { fetchPublicStores } from '@/api/storefrontApi';
 import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { API_BASE_URL, extractErrorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
-import { storeSlugSchema, type StoreSlugValues } from '@/schemas/storefrontSchemas';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
@@ -30,14 +27,11 @@ import type { TenantConfig } from '@/types/storefront';
 export default function StoreEntryScreen() {
   const router = useRouter();
   const palette = useBrandTheme();
-  const currentSlug = useSessionStore((s) => s.tenantSlug);
-  const token = useSessionStore((s) => s.token);
   const setTenantSlug = useSessionStore((s) => s.setTenantSlug);
   const setTenantConfig = useSessionStore((s) => s.setTenantConfig);
   const clearTenantSuspended = useSessionStore((s) => s.clearTenantSuspended);
   const showToast = useToastStore((s) => s.showToast);
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     clearTenantSuspended();
@@ -49,48 +43,27 @@ export default function StoreEntryScreen() {
     staleTime: 60_000,
   });
 
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<StoreSlugValues>({
-    resolver: zodResolver(storeSlugSchema),
-    defaultValues: { slug: currentSlug ?? '' },
-  });
-
-  const openStoreConfig = (config: TenantConfig) => {
+  const handleSelectStore = (config: TenantConfig) => {
     setTenantSlug(config.slug);
     setTenantConfig(config);
-    showToast(`مرحباً بك في ${config.app_name}`, 'success');
-    if (token) {
-      router.replace('/(tabs)');
-    } else {
-      router.replace('/(auth)/register');
-    }
+    showToast(`تم اختيار متجر ${config.app_name}`, 'success');
+    router.replace('/(auth)/register');
   };
 
-  const enterStoreBySlug = async (slugValue: string) => {
-    setServerError(null);
-    setLoading(true);
-    try {
-      const normalized = slugValue.trim().toLowerCase();
-      const config = await fetchStorefrontConfig(normalized);
-      openStoreConfig(config);
-    } catch (err) {
-      setServerError(extractErrorMessage(err, 'تعذر العثور على المتجر بهذا الرمز.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onSubmit = (values: StoreSlugValues) => {
-    void enterStoreBySlug(values.slug);
-  };
-
-  const stores = storesQuery.data ?? [];
+  const filteredStores = useMemo(() => {
+    const stores = storesQuery.data ?? [];
+    const term = searchQuery.trim().toLowerCase();
+    if (!term) return stores;
+    return stores.filter((store) => store.app_name.toLowerCase().includes(term));
+  }, [storesQuery.data, searchQuery]);
 
   return (
-    <SafeAreaView className="flex-1 bg-surface">
+    <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
+      <ScreenHeader
+        title="اختيار المتجر"
+        subtitle="اختر المتجر الذي ترغب في التسجيل به"
+        onBack={() => router.replace('/(auth)/login')}
+      />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
@@ -106,25 +79,27 @@ export default function StoreEntryScreen() {
             />
           }
         >
-          <View className="mx-auto w-full max-w-[460px] gap-6">
-            <View className="items-center gap-2.5">
-              <View className="h-16 w-16 items-center justify-center rounded-2xl bg-primary">
-                <Store size={32} color={palette.onPrimary} strokeWidth={2} />
+          <View className="mx-auto w-full max-w-[460px] gap-5">
+            <View className="items-center gap-2">
+              <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary">
+                <Store size={28} color={palette.onPrimary} strokeWidth={2} />
               </View>
-              <Text className="font-headline text-2xl text-on-surface text-center">
-                اختر التطبيق للتسجيل والتسوق
+              <Text className="font-headline text-xl text-on-surface text-center">
+                اختر متجرك للتسجيل
               </Text>
               <Text className="font-body text-sm leading-6 text-on-surface-muted text-center">
-                اختر المتجر من التطبيقات المسجلة أدناه لإظهار بيانات التسجيل الخاصة بك فوراً.
+                تختار متجرك لأول مرة فقط عند إنشاء الحساب، وسيتم حفظه تلقائياً لحسابك.
               </Text>
             </View>
 
-            {/* Registered Stores Directory (Logos + App Names) */}
-            <View className="gap-3">
-              <Text className="font-headline text-base text-on-surface text-right">
-                التطبيقات المتاحة
-              </Text>
+            <AppInput
+              placeholder="ابحث باسم المتجر..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              leadingIcon={<Search size={18} color={palette.onSurfaceSubtle} />}
+            />
 
+            <View className="gap-3">
               {storesQuery.isLoading ? (
                 <View className="flex-row flex-wrap gap-3">
                   {[1, 2, 3, 4].map((idx) => (
@@ -139,23 +114,31 @@ export default function StoreEntryScreen() {
                 </View>
               ) : storesQuery.isError ? (
                 <ErrorState
-                  title="تعذر تحميل التطبيقات"
+                  title="تعذر تحميل المتاجر"
                   description={`${extractErrorMessage(storesQuery.error, 'تأكد من تشغيل الخادم واتصال الشبكة.')}\n(${API_BASE_URL})`}
                   onAction={() => void storesQuery.refetch()}
                 />
-              ) : stores.length === 0 ? (
+              ) : filteredStores.length === 0 ? (
                 <EmptyState
-                  title="لا توجد تطبيقات مسجلة حالياً"
-                  description="يمكنك إدخال رمز المتجر يدوياً أدناه."
+                  title={
+                    searchQuery.trim()
+                      ? 'لا يوجد متجر مطابق للبحث'
+                      : 'لا توجد متاجر متاحة حالياً'
+                  }
+                  description={
+                    searchQuery.trim()
+                      ? 'جرّب البحث باسم مختلف.'
+                      : 'تأكد من توفر متاجر نشطة على المنصة.'
+                  }
                 />
               ) : (
                 <View className="flex-row flex-wrap gap-3">
-                  {stores.map((store) => (
+                  {filteredStores.map((store) => (
                     <Pressable
                       key={store.id}
-                      onPress={() => openStoreConfig(store)}
+                      onPress={() => handleSelectStore(store)}
                       accessibilityRole="button"
-                      accessibilityLabel={`الدخول إلى ${store.app_name}`}
+                      accessibilityLabel={`اختيار ${store.app_name}`}
                       className="w-[48%] min-h-[126px] items-center justify-center gap-2.5 rounded-xl border border-outline-subtle bg-surface-card p-3.5"
                     >
                       <View
@@ -177,47 +160,6 @@ export default function StoreEntryScreen() {
                   ))}
                 </View>
               )}
-            </View>
-
-            {/* Fallback Manual Slug Entry */}
-            <View className="gap-3.5 rounded-xl border border-outline-subtle bg-surface-card p-4">
-              <Text className="font-title text-sm text-on-surface text-right">
-                أو أدخل رمز المتجر مباشرة
-              </Text>
-              <Controller
-                control={control}
-                name="slug"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <AppInput
-                    label="رمز المتجر"
-                    placeholder="مثال: alkhair-market"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    error={errors.slug?.message}
-                    leadingIcon={<Store size={18} color={palette.onSurfaceSubtle} />}
-                  />
-                )}
-              />
-
-              {serverError ? (
-                <View className="rounded-md bg-error-container px-3.5 py-2.5">
-                  <Text className="font-body text-xs text-on-error-container text-right">
-                    {serverError}
-                  </Text>
-                </View>
-              ) : null}
-
-              <AppButton
-                label="دخول برمز المتجر"
-                variant="outline"
-                onPress={handleSubmit(onSubmit)}
-                loading={loading}
-                fullWidth
-                icon={<ArrowLeft size={18} color={palette.onSurface} />}
-              />
             </View>
           </View>
         </ScrollView>

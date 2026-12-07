@@ -13,6 +13,7 @@ import { useEffect } from 'react';
 import { I18nManager, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { TenantSuspendedView } from '@/components/ui/TenantSuspendedView';
 import { ToastBanner } from '@/components/ui/ToastBanner';
 import { useSessionSync } from '@/hooks/useSessionSync';
@@ -35,8 +36,14 @@ if (Platform.OS !== 'web') {
 function AppShell() {
   useSessionSync();
   const pathname = usePathname();
+  const user = useSessionStore((s) => s.user);
   const tenantSuspended = useSessionStore((s) => s.tenantSuspended);
-  const isSuspendedBlocked = Boolean(tenantSuspended) && pathname !== '/store-entry';
+  const isSuperAdminNotImpersonating = user?.role === 'super_admin' && !user.impersonating;
+  const isSuspendedBlocked =
+    Boolean(tenantSuspended) &&
+    !isSuperAdminNotImpersonating &&
+    pathname !== '/store-entry' &&
+    pathname !== '/login';
 
   return (
     <>
@@ -85,7 +92,9 @@ export default function RootLayout() {
           persistOptions={{ persister: mmkvPersister }}
         >
           <BrandThemeProvider>
-            <AppShell />
+            <AppErrorBoundary>
+              <AppShell />
+            </AppErrorBoundary>
           </BrandThemeProvider>
         </PersistQueryClientProvider>
       </SafeAreaProvider>

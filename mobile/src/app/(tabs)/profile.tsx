@@ -9,7 +9,6 @@ import {
   LogOut,
   MapPin,
   Pencil,
-  Store,
   User,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -102,6 +101,7 @@ export default function ProfileScreen() {
       setLoggingOut(false);
       setLogoutConfirmOpen(false);
       showToast('تم تسجيل الخروج', 'info');
+      router.replace('/(auth)/login');
     }
   };
 
@@ -129,12 +129,6 @@ export default function ProfileScreen() {
       subtitle: tenantConfig?.contact.whatsapp || tenantConfig?.contact.phone || 'بيانات المتجر',
       Icon: Headphones,
       onPress: () => router.push('/contact'),
-    },
-    {
-      title: 'تبديل المتجر',
-      subtitle: `المتجر الحالي: ${tenantConfig?.app_name ?? tenantSlug ?? '—'}`,
-      Icon: Store,
-      onPress: () => router.push('/(auth)/store-entry'),
     },
   ];
 
@@ -266,7 +260,8 @@ export default function ProfileScreen() {
       >
         <Pressable
           onPress={() => setEditModalOpen(false)}
-          className="flex-1 justify-end bg-primary-deep/45"
+          style={{ backgroundColor: 'rgba(31, 41, 55, 0.88)' }}
+          className="flex-1 justify-end"
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}

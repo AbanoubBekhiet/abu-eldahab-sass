@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { RefreshCw, ShieldAlert, Store } from 'lucide-react-native';
+import { LogOut, RefreshCw, ShieldAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fetchAuthMeApi } from '@/api/managementApi';
 import { fetchStorefrontConfig } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { queryKeys } from '@/lib/queryKeys';
@@ -18,27 +19,44 @@ export function TenantSuspendedView() {
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
   const tenantConfig = useSessionStore((s) => s.tenantConfig);
   const tenantSuspended = useSessionStore((s) => s.tenantSuspended);
+  const user = useSessionStore((s) => s.user);
+  const token = useSessionStore((s) => s.token);
   const setTenantConfig = useSessionStore((s) => s.setTenantConfig);
-  const resetStore = useSessionStore((s) => s.resetStore);
+  const setUser = useSessionStore((s) => s.setUser);
+  const clearTenantSuspended = useSessionStore((s) => s.clearTenantSuspended);
+  const clearAuth = useSessionStore((s) => s.clearAuth);
   const showToast = useToastStore((s) => s.showToast);
   const [checking, setChecking] = useState(false);
 
-  const appName = tenantSuspended?.tenantName ?? tenantConfig?.app_name;
-  const reason = tenantSuspended?.reason ?? tenantConfig?.suspension_reason;
+  const isManagementUser = Boolean(user && user.role !== 'customer');
+  const appName =
+    tenantSuspended?.tenantName ??
+    (isManagementUser ? user?.tenant?.app_name : tenantConfig?.app_name);
+  const reason =
+    tenantSuspended?.reason ??
+    (isManagementUser ? user?.tenant?.suspension_reason : tenantConfig?.suspension_reason);
 
   const handleRecheck = async () => {
-    if (!tenantSlug) {
-      router.replace('/(auth)/store-entry');
-      return;
-    }
     setChecking(true);
     try {
-      const freshConfig = await fetchStorefrontConfig(tenantSlug);
-      setTenantConfig(freshConfig);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.config(tenantSlug) });
-      if (freshConfig.status === 'active') {
-        showToast('تمت إعادة تفعيل المتجر، يمكنك المتابعة الآن', 'success');
+      if (isManagementUser && token) {
+        const freshUser = await fetchAuthMeApi();
+        setUser(freshUser);
+        if (freshUser.tenant?.status !== 'suspended') {
+          clearTenantSuspended();
+          showToast('تمت إعادة تفعيل المنصة، يمكنك المتابعة الآن', 'success');
+          return;
+        }
+      } else if (tenantSlug) {
+        const freshConfig = await fetchStorefrontConfig(tenantSlug);
+        setTenantConfig(freshConfig);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.config(tenantSlug) });
+        if (freshConfig.status === 'active') {
+          showToast('تمت إعادة تفعيل المتجر، يمكنك المتابعة الآن', 'success');
+          return;
+        }
       }
+      showToast('ما زالت هذه المنصة متوقفة حالياً.', 'warning');
     } catch {
       showToast('ما زالت هذه المنصة متوقفة حالياً.', 'warning');
     } finally {
@@ -46,10 +64,10 @@ export function TenantSuspendedView() {
     }
   };
 
-  const handleSwitchStore = async () => {
-    await resetStore();
+  const handleLogout = async () => {
+    await clearAuth();
     queryClient.clear();
-    router.replace('/(auth)/store-entry');
+    router.replace('/(auth)/login');
   };
 
   return (
@@ -65,7 +83,7 @@ export function TenantSuspendedView() {
 
         <Text className="text-center font-body text-sm leading-6 text-on-surface-muted">
           عذراً، {appName ? `متجر «${appName}»` : 'هذا المتجر'} متوقف مؤقتاً من قِبل إدارة
-          المنصة ولا يمكن التصفح أو تقديم الطلبات في الوقت الحالي.
+          المنصة ولا يمكن المتابعة في الوقت الحالي.
         </Text>
 
         {reason ? (
@@ -85,10 +103,10 @@ export function TenantSuspendedView() {
             fullWidth
           />
           <AppButton
-            label="اختيار متجر آخر"
+            label="تسجيل الخروج"
             variant="outline"
-            onPress={() => void handleSwitchStore()}
-            icon={<Store size={16} color={palette.primary} />}
+            onPress={() => void handleLogout()}
+            icon={<LogOut size={16} color={palette.primary} />}
             fullWidth
           />
         </View>

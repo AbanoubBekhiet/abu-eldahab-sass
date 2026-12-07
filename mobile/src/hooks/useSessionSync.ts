@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { fetchAuthMeApi } from '@/api/managementApi';
 import {
   fetchCart,
   fetchProfile,
@@ -16,6 +17,7 @@ export function useSessionSync() {
   const queryClient = useQueryClient();
   const hydrated = useSessionStore((s) => s.hydrated);
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
+  const user = useSessionStore((s) => s.user);
   const token = useSessionStore((s) => s.token);
   const setTenantConfig = useSessionStore((s) => s.setTenantConfig);
   const setUser = useSessionStore((s) => s.setUser);
@@ -23,31 +25,56 @@ export function useSessionSync() {
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const pushRegisteredRef = useRef<string | null>(null);
 
+  const isCustomer = !user || user.role === 'customer';
+
   const configQuery = useQuery({
     queryKey: queryKeys.config(tenantSlug),
     queryFn: () => fetchStorefrontConfig(tenantSlug ?? undefined),
-    enabled: hydrated && Boolean(tenantSlug),
+    enabled: hydrated && isCustomer && Boolean(tenantSlug),
     staleTime: 15_000,
     refetchOnMount: 'always',
   });
 
   useEffect(() => {
-    if (configQuery.data) {
+    if (isCustomer && configQuery.data) {
       setTenantConfig(configQuery.data);
     }
-  }, [configQuery.data, setTenantConfig]);
+  }, [isCustomer, configQuery.data, setTenantConfig]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && tenantSlug) {
+      if (nextState !== 'active') return;
+      if (isCustomer && tenantSlug) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.config(tenantSlug) });
+      } else if (token && user && user.role !== 'customer') {
+        void fetchAuthMeApi()
+          .then((freshUser) => setUser(freshUser))
+          .catch(() => undefined);
       }
     });
     return () => subscription.remove();
-  }, [queryClient, tenantSlug]);
+  }, [queryClient, isCustomer, tenantSlug, token, user, setUser]);
+
+  const userId = user?.id ?? null;
+  const userRole = user?.role ?? null;
 
   useEffect(() => {
-    if (!hydrated || !tenantSlug) return;
+    if (!hydrated || !token || !userId || userRole === 'customer') return;
+    let cancelled = false;
+    void fetchAuthMeApi()
+      .then((freshUser) => {
+        if (!cancelled) {
+          setUser(freshUser);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, token, userId, userRole, setUser]);
+
+  useEffect(() => {
+    if (!hydrated || !isCustomer || !tenantSlug) return;
 
     if (!token) {
       clearCart(tenantSlug);
@@ -74,10 +101,10 @@ export function useSessionSync() {
     return () => {
       cancelled = true;
     };
-  }, [hydrated, tenantSlug, token, setUser, clearCart, replaceFromServer, queryClient]);
+  }, [hydrated, isCustomer, tenantSlug, token, setUser, clearCart, replaceFromServer, queryClient]);
 
   useEffect(() => {
-    if (!hydrated || !tenantSlug || !token) return;
+    if (!hydrated || !isCustomer || !tenantSlug || !token) return;
     const key = `${tenantSlug}:${token.slice(0, 12)}`;
     if (pushRegisteredRef.current === key) return;
     pushRegisteredRef.current = key;
@@ -88,7 +115,7 @@ export function useSessionSync() {
       }
       return undefined;
     });
-  }, [hydrated, tenantSlug, token]);
+  }, [hydrated, isCustomer, tenantSlug, token]);
 
   return { configQuery };
 }

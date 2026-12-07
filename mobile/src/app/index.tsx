@@ -7,7 +7,8 @@ import { useBrandTheme } from '@/theme/BrandThemeProvider';
 export default function IndexGate() {
   const { tenant } = useLocalSearchParams<{ tenant?: string }>();
   const hydrated = useSessionStore((s) => s.hydrated);
-  const tenantSlug = useSessionStore((s) => s.tenantSlug);
+  const user = useSessionStore((s) => s.user);
+  const token = useSessionStore((s) => s.token);
   const setTenantSlug = useSessionStore((s) => s.setTenantSlug);
   const palette = useBrandTheme();
 
@@ -25,8 +26,19 @@ export default function IndexGate() {
     );
   }
 
-  if (!tenantSlug) {
-    return <Redirect href="/(auth)/store-entry" />;
+  if (!token || !user) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  if (user.role === 'super_admin' && !user.impersonating) {
+    return <Redirect href="/(admin)" />;
+  }
+
+  if (user.role === 'merchant_admin' || user.role === 'staff' || user.impersonating) {
+    if (user.tenant && !user.tenant.onboarded_at) {
+      return <Redirect href="/(merchant)/onboarding" />;
+    }
+    return <Redirect href="/(merchant)" />;
   }
 
   return <Redirect href="/(tabs)" />;

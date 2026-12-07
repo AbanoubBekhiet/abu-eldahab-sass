@@ -44,6 +44,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
         Route::get('tenants', [AdminTenantController::class, 'index']);
         Route::post('tenants', [AdminTenantController::class, 'store']);
         Route::get('tenants/{tenant}', [AdminTenantController::class, 'show']);
+        Route::post('tenants/{tenant}/rent-payments', [AdminTenantController::class, 'recordRentPayment']);
         Route::patch('tenants/{tenant}/suspend', [AdminTenantController::class, 'suspend']);
         Route::patch('tenants/{tenant}/activate', [AdminTenantController::class, 'activate']);
         Route::post('tenants/{tenant}/impersonate', [AdminTenantController::class, 'impersonate']);

@@ -316,15 +316,40 @@ export interface TenantSummary {
   products_count: number;
   orders_count: number;
   total_sales: number;
+  current_month?: string;
+  current_month_rent_paid?: boolean;
+  current_month_rent_amount?: number | null;
+  current_month_rent_paid_at?: string | null;
   onboarded_at: string | null;
   suspended_at: string | null;
   suspension_reason: string | null;
   created_at: string | null;
 }
 
+export interface TenantRentPayment {
+  id: number;
+  billing_month: string;
+  amount: number | null;
+  is_paid: boolean;
+  paid_at: string | null;
+  note: string | null;
+  recorded_by_name: string | null;
+  updated_at: string | null;
+}
+
 export interface TenantDetail {
   tenant: TenantSummary;
   staff: StaffMember[];
+  stats?: {
+    products_count: number;
+    categories_count: number;
+    orders_count: number;
+    carts_count: number;
+    customers_count: number;
+    total_sales: number;
+  };
+  current_month?: string;
+  rent_payments?: TenantRentPayment[];
 }
 
 export interface AuditLogItem {
@@ -362,10 +387,8 @@ export interface AdminOverviewData {
 }
 
 export interface PlatformSettingsMap {
-  platform_name: string;
   support_email: string;
   support_phone: string | null;
-  default_currency: string;
   maintenance_mode: boolean;
   [key: string]: string | number | boolean | null | undefined;
 }

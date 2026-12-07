@@ -197,7 +197,8 @@ export default function AddressesScreen() {
       >
         <Pressable
           onPress={() => setFormOpen(false)}
-          className="flex-1 justify-end bg-primary-deep/45"
+          style={{ backgroundColor: 'rgba(31, 41, 55, 0.88)' }}
+          className="flex-1 justify-end"
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}

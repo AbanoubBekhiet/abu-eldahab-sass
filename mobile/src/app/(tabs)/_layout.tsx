@@ -86,8 +86,22 @@ function StitchTabBar() {
 }
 
 export default function TabsLayout() {
+  const token = useSessionStore((s) => s.token);
+  const user = useSessionStore((s) => s.user);
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
   const tenantSuspended = useSessionStore((s) => s.tenantSuspended);
+
+  if (!token || !user) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  if (user.role === 'super_admin' && !user.impersonating) {
+    return <Redirect href="/(admin)" />;
+  }
+
+  if (user.role === 'merchant_admin' || user.role === 'staff' || user.impersonating) {
+    return <Redirect href="/(merchant)" />;
+  }
 
   if (!tenantSlug) {
     return <Redirect href="/(auth)/store-entry" />;

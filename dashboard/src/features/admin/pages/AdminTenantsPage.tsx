@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Eye, Plus, ShieldAlert, ShieldBan, ShieldCheck } from 'lucide-react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Eye, Plus, ShieldAlert, ShieldBan, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
@@ -11,24 +11,20 @@ import {
   ConfirmDialog,
   DataTable,
   Dialog,
-  Drawer,
-  ErrorState,
   InfiniteScrollSentinel,
   Select,
-  TableSkeleton,
   Textarea,
   type DataTableColumnDef,
 } from '@/components/ui';
 import { resolveHomeRoute } from '@/features/auth/hooks/useAuth';
 import { ApiError } from '@/lib/api';
-import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
+import { formatCurrency, formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import { applyTenantThemeColors } from '@/lib/theme';
 import { useUiStore } from '@/stores/uiStore';
 import type { TenantStatus, TenantSummary } from '@/types/api';
 import {
   activateAdminTenantApi,
-  fetchAdminTenantDetailApi,
   fetchAdminTenantsApi,
   impersonateAdminTenantApi,
   suspendAdminTenantApi,
@@ -58,7 +54,6 @@ export function AdminTenantsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [createOpen, setCreateOpen] = useState(false);
-  const [selectedTenantId, setSelectedTenantId] = useState<number | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<TenantSummary | null>(null);
   const [suspendReason, setSuspendReason] = useState('');
   const [impersonateTarget, setImpersonateTarget] = useState<TenantSummary | null>(null);
@@ -90,24 +85,10 @@ export function AdminTenantsPage() {
         : undefined,
   });
 
-  const {
-    data: tenantDetail,
-    isLoading: isDetailLoading,
-    isError: isDetailError,
-    refetch: refetchDetail,
-  } = useQuery({
-    queryKey: queryKeys.admin.tenant(selectedTenantId ?? 'none'),
-    queryFn: () => fetchAdminTenantDetailApi(selectedTenantId as number),
-    enabled: selectedTenantId !== null,
-  });
-
   const invalidateAdminTenants = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'tenants'] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.admin.overview });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-    if (selectedTenantId) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.tenant(selectedTenantId) });
-    }
   };
 
   const suspendMutation = useMutation({
@@ -141,7 +122,6 @@ export function AdminTenantsPage() {
     mutationFn: (id: number) => impersonateAdminTenantApi(id),
     onSuccess: async (payload) => {
       setImpersonateTarget(null);
-      setSelectedTenantId(null);
       queryClient.setQueryData(queryKeys.auth.me, payload.user);
       await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
       applyTenantThemeColors(payload.user.tenant?.colors ?? payload.impersonated_tenant.colors);
@@ -185,7 +165,11 @@ export function AdminTenantsPage() {
                 {tenant.app_name.charAt(0)}
               </span>
             )}
-            <div className="flex flex-col min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate(`/admin/tenants/${tenant.id}`)}
+              className="flex flex-col min-w-0 text-start hover:underline cursor-pointer"
+            >
               <span className="font-title text-title-sm text-on-surface truncate">
                 {tenant.app_name}
               </span>
@@ -193,7 +177,7 @@ export function AdminTenantsPage() {
                 {tenant.delivery_area ? `${tenant.delivery_area} • ` : ''}
                 {formatNumber(tenant.products_count)} منتج
               </span>
-            </div>
+            </button>
           </div>
         );
       },
@@ -242,6 +226,16 @@ export function AdminTenantsPage() {
       ),
     },
     {
+      id: 'rent_status',
+      header: 'إيجار الشهر',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge variant={row.original.current_month_rent_paid ? 'success' : 'warning'}>
+          {row.original.current_month_rent_paid ? 'مدفوع' : 'غير مدفوع'}
+        </Badge>
+      ),
+    },
+    {
       id: 'actions',
       header: 'الإجراءات',
       enableSorting: false,
@@ -252,9 +246,9 @@ export function AdminTenantsPage() {
             <Button
               type="button"
               variant="icon"
-              aria-label={`عرض ${tenant.app_name}`}
-              title="عرض تفاصيل المتجر"
-              onClick={() => setSelectedTenantId(tenant.id)}
+              aria-label={`عرض بروفايل ${tenant.app_name}`}
+              title="فتح بروفايل المنصة"
+              onClick={() => navigate(`/admin/tenants/${tenant.id}`)}
             >
               <Eye className="w-4 h-4 text-primary" />
             </Button>
@@ -392,156 +386,6 @@ export function AdminTenantsPage() {
 
       {/* Create Merchant Dialog */}
       <CreateTenantDialog open={createOpen} onOpenChange={setCreateOpen} />
-
-      {/* Tenant Detail Drawer */}
-      <Drawer
-        open={selectedTenantId !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTenantId(null);
-        }}
-        title={tenantDetail ? tenantDetail.tenant.app_name : 'تفاصيل المتجر'}
-        subtitle={tenantDetail ? `Slug: ${tenantDetail.tenant.slug}` : undefined}
-      >
-        {isDetailLoading ? (
-          <TableSkeleton rows={5} />
-        ) : isDetailError || !tenantDetail ? (
-          <ErrorState onRetry={() => void refetchDetail()} />
-        ) : (
-          <div className="flex flex-col gap-5">
-            <div className="p-4 rounded-lg bg-surface border border-outline-subtle flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-3 min-w-0">
-                {tenantDetail.tenant.logo_thumb_url ? (
-                  <img
-                    src={tenantDetail.tenant.logo_thumb_url}
-                    alt={tenantDetail.tenant.app_name}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-12 h-12 rounded-md object-cover border border-outline-subtle shrink-0"
-                  />
-                ) : (
-                  <span className="w-12 h-12 rounded-md bg-primary text-on-primary flex items-center justify-center font-headline text-title-lg shrink-0">
-                    {tenantDetail.tenant.app_name.charAt(0)}
-                  </span>
-                )}
-                <div className="flex flex-col min-w-0">
-                  <span className="font-headline text-title-md text-on-surface truncate">
-                    {tenantDetail.tenant.app_name}
-                  </span>
-                  <span
-                    className="font-body text-body-sm text-on-surface-subtle tabular-nums"
-                    dir="ltr"
-                  >
-                    {tenantDetail.tenant.email ||
-                      tenantDetail.tenant.phone ||
-                      tenantDetail.tenant.slug}
-                  </span>
-                </div>
-              </div>
-              <Badge variant={TENANT_STATUS_BADGE[tenantDetail.tenant.status]}>
-                {t(`tenantStatus.${tenantDetail.tenant.status}`)}
-              </Badge>
-            </div>
-
-            {tenantDetail.tenant.suspension_reason ? (
-              <div className="p-3 rounded-md bg-error-container text-on-error-container font-body text-body-sm">
-                سبب الإيقاف: {tenantDetail.tenant.suspension_reason}
-              </div>
-            ) : null}
-
-            {/* Brand Colors & Contact */}
-            <div className="p-4 rounded-lg bg-surface border border-outline-subtle flex flex-col gap-3">
-              <h3 className="font-headline text-title-sm text-on-surface">
-                ألوان التطبيق وبيانات التواصل
-              </h3>
-              <div className="flex items-center gap-3">
-                <span
-                  className="w-7 h-7 rounded-md border border-outline-subtle"
-                  style={{ backgroundColor: tenantDetail.tenant.colors.primary }}
-                  title={`Primary: ${tenantDetail.tenant.colors.primary}`}
-                />
-                <span
-                  className="w-7 h-7 rounded-md border border-outline-subtle"
-                  style={{ backgroundColor: tenantDetail.tenant.colors.secondary }}
-                  title={`Secondary: ${tenantDetail.tenant.colors.secondary}`}
-                />
-                <span
-                  className="w-7 h-7 rounded-md border border-outline-subtle"
-                  style={{ backgroundColor: tenantDetail.tenant.colors.accent }}
-                  title={`Accent: ${tenantDetail.tenant.colors.accent}`}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2 font-body text-body-sm text-on-surface-muted">
-                <span>الهاتف: {tenantDetail.tenant.phone || '—'}</span>
-                <span>واتساب: {tenantDetail.tenant.whatsapp || '—'}</span>
-                <span className="col-span-2">العنوان: {tenantDetail.tenant.address || '—'}</span>
-                <span className="col-span-2">
-                  تاريخ التأسيس: {formatDateTime(tenantDetail.tenant.created_at)}
-                </span>
-              </div>
-            </div>
-
-            {/* Staff List */}
-            <div className="flex flex-col gap-2">
-              <h3 className="font-headline text-title-sm text-on-surface">
-                حسابات الإدارة والموظفين ({formatNumber(tenantDetail.staff.length)})
-              </h3>
-              <div className="border border-outline-subtle rounded-lg divide-y divide-outline-subtle bg-surface">
-                {tenantDetail.staff.map((member) => (
-                  <div key={member.id} className="p-3 flex items-center justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span className="font-title text-title-sm text-on-surface">
-                        {member.name}
-                      </span>
-                      <span className="font-body text-body-sm text-on-surface-subtle" dir="ltr">
-                        {member.email}
-                      </span>
-                    </div>
-                    <Badge variant={member.status === 'active' ? 'success' : 'danger'}>
-                      {member.status === 'active' ? t('common.active') : t('common.suspended')}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Quick Admin Actions */}
-            <div className="flex items-center gap-2 pt-2 border-t border-outline-subtle flex-wrap">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setImpersonateTarget(tenantDetail.tenant)}
-              >
-                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-                <span>الدخول كبوابة التاجر (انتحال)</span>
-              </Button>
-
-              {tenantDetail.tenant.status === 'suspended' ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  isLoading={activateMutation.isPending}
-                  onClick={() => activateMutation.mutate(tenantDetail.tenant.id)}
-                >
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>إعادة تفعيل المتجر</span>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => {
-                    setSuspendReason('');
-                    setSuspendTarget(tenantDetail.tenant);
-                  }}
-                >
-                  <ShieldBan className="w-4 h-4" aria-hidden="true" />
-                  <span>إيقاف المتجر</span>
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </Drawer>
 
       {/* Suspend Dialog with optional reason */}
       <Dialog

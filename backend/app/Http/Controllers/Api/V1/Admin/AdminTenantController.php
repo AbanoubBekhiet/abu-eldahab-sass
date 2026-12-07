@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\CreateTenantRequest;
 use App\Http\Resources\Admin\TenantResource;
 use App\Http\Resources\AuthUserResource;
 use App\Models\Tenant;
+use App\Models\TenantRentPayment;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\TenantConfigCache;
@@ -35,8 +36,13 @@ class AdminTenantController extends Controller
             $search = $request->string('search')->toString();
             $sort = $request->string('sort', 'newest')->toString();
 
+            $currentMonth = now()->format('Y-m');
+
             $query = Tenant::query()
-                ->with(['media'])
+                ->with([
+                    'media',
+                    'rentPayments' => fn ($q) => $q->where('billing_month', $currentMonth),
+                ])
                 ->withCount(['products', 'orders'])
                 ->withSum(['orders' => fn ($q) => $q->where('status', '!=', OrderStatus::Cancelled)], 'total')
                 ->when($status !== '' && $status !== 'all', fn ($q) => $q->where('status', $status))
@@ -144,7 +150,12 @@ class AdminTenantController extends Controller
     public function show(Tenant $tenant): JsonResponse
     {
         return TenantContext::current()->withoutTenantScope(function () use ($tenant): JsonResponse {
-            $tenant->load('media')
+            $currentMonth = now()->format('Y-m');
+
+            $tenant->load([
+                'media',
+                'rentPayments' => fn ($q) => $q->with('recordedBy:id,name')->orderByDesc('billing_month')->limit(24),
+            ])
                 ->loadCount(['products', 'orders', 'categories', 'carts'])
                 ->loadSum(['orders' => fn ($q) => $q->where('status', '!=', OrderStatus::Cancelled)], 'total');
 
@@ -153,13 +164,104 @@ class AdminTenantController extends Controller
                 ->whereHas('roles', fn ($q) => $q->whereIn('name', [UserRole::MerchantAdmin->value, UserRole::Staff->value]))
                 ->get(['id', 'name', 'email', 'phone', 'status', 'created_at']);
 
+            $customersCount = User::query()
+                ->where('tenant_id', $tenant->id)
+                ->whereHas('roles', fn ($q) => $q->where('name', UserRole::Customer->value))
+                ->count();
+
+            $rentPayments = $tenant->rentPayments->map(fn (TenantRentPayment $payment): array => [
+                'id' => $payment->id,
+                'billing_month' => $payment->billing_month,
+                'amount' => $payment->amount !== null ? (float) $payment->amount : null,
+                'is_paid' => (bool) $payment->is_paid,
+                'paid_at' => $payment->paid_at?->toIso8601String(),
+                'note' => $payment->note,
+                'recorded_by_name' => $payment->recordedBy?->name,
+                'updated_at' => $payment->updated_at?->toIso8601String(),
+            ])->values();
+
             return response()->json([
                 'data' => [
                     'tenant' => new TenantResource($tenant),
                     'staff' => $staff,
+                    'stats' => [
+                        'products_count' => (int) ($tenant->products_count ?? 0),
+                        'categories_count' => (int) ($tenant->categories_count ?? 0),
+                        'orders_count' => (int) ($tenant->orders_count ?? 0),
+                        'carts_count' => (int) ($tenant->carts_count ?? 0),
+                        'customers_count' => $customersCount,
+                        'total_sales' => (float) ($tenant->orders_sum_total ?? 0),
+                    ],
+                    'current_month' => $currentMonth,
+                    'rent_payments' => $rentPayments,
                 ],
             ]);
         });
+    }
+
+    public function recordRentPayment(Request $request, Tenant $tenant): JsonResponse
+    {
+        $validated = $request->validate([
+            'billing_month' => ['sometimes', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+            'is_paid' => ['required', 'boolean'],
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $billingMonth = $validated['billing_month'] ?? now()->format('Y-m');
+        $isPaid = (bool) $validated['is_paid'];
+
+        /** @var TenantRentPayment $payment */
+        $payment = TenantRentPayment::query()->updateOrCreate(
+            [
+                'tenant_id' => $tenant->id,
+                'billing_month' => $billingMonth,
+            ],
+            [
+                'is_paid' => $isPaid,
+                'amount' => array_key_exists('amount', $validated) ? $validated['amount'] : null,
+                'paid_at' => $isPaid ? now() : null,
+                'note' => $validated['note'] ?? null,
+                'recorded_by_user_id' => $request->user()?->id,
+            ],
+        );
+
+        $payment->load('recordedBy:id,name');
+
+        $this->auditLogger->log(
+            action: 'tenant.rent_payment_updated',
+            actor: $request->user(),
+            auditable: $tenant,
+            tenantId: $tenant->id,
+            metadata: [
+                'billing_month' => $billingMonth,
+                'is_paid' => $isPaid,
+                'amount' => $payment->amount !== null ? (float) $payment->amount : null,
+            ],
+            request: $request,
+        );
+
+        $currentMonth = now()->format('Y-m');
+        $tenant->load([
+            'media',
+            'rentPayments' => fn ($q) => $q->where('billing_month', $currentMonth),
+        ]);
+
+        return response()->json([
+            'data' => [
+                'rent_payment' => [
+                    'id' => $payment->id,
+                    'billing_month' => $payment->billing_month,
+                    'amount' => $payment->amount !== null ? (float) $payment->amount : null,
+                    'is_paid' => (bool) $payment->is_paid,
+                    'paid_at' => $payment->paid_at?->toIso8601String(),
+                    'note' => $payment->note,
+                    'recorded_by_name' => $payment->recordedBy?->name,
+                    'updated_at' => $payment->updated_at?->toIso8601String(),
+                ],
+                'tenant' => new TenantResource($tenant),
+            ],
+        ]);
     }
 
     public function suspend(Request $request, Tenant $tenant): JsonResponse

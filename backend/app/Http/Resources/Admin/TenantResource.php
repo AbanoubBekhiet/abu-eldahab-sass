@@ -22,6 +22,10 @@ class TenantResource extends JsonResource
     public function toArray(Request $request): array
     {
         $logo = $this->getFirstMedia('logo');
+        $currentMonth = now()->format('Y-m');
+        $currentRentPayment = $this->relationLoaded('rentPayments')
+            ? $this->rentPayments->firstWhere('billing_month', $currentMonth)
+            : null;
 
         return [
             'id' => $this->id,
@@ -48,6 +52,10 @@ class TenantResource extends JsonResource
             'products_count' => (int) ($this->products_count ?? 0),
             'orders_count' => (int) ($this->orders_count ?? 0),
             'total_sales' => (float) ($this->orders_sum_total ?? 0),
+            'current_month' => $currentMonth,
+            'current_month_rent_paid' => $currentRentPayment !== null && $currentRentPayment->is_paid,
+            'current_month_rent_amount' => $currentRentPayment?->amount !== null ? (float) $currentRentPayment->amount : null,
+            'current_month_rent_paid_at' => $currentRentPayment?->paid_at?->toIso8601String(),
             'onboarded_at' => $this->onboarded_at?->toIso8601String(),
             'suspended_at' => $this->suspended_at?->toIso8601String(),
             'suspension_reason' => $this->suspension_reason,

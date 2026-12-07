@@ -147,7 +147,8 @@ export function ConfirmDialog({
     >
       <Pressable
         onPress={onCancel}
-        className="flex-1 items-center justify-center bg-primary-deep/45 px-6"
+        style={{ backgroundColor: 'rgba(31, 41, 55, 0.88)' }}
+        className="flex-1 items-center justify-center px-6"
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}

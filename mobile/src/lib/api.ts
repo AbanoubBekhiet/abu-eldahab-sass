@@ -102,18 +102,27 @@ export class ApiError extends Error {
   }
 }
 
-export function extractErrorMessage(err: unknown, fallback = 'حدث خطأ أثناء الاتصال بالخادم.'): string {
+export function extractErrorMessage(
+  err: unknown,
+  fallback = 'حدث خطأ أثناء الاتصال بالخادم.',
+): string {
   if (err instanceof ApiError) {
     if (err.errors) {
       const firstKey = Object.keys(err.errors)[0];
       const firstMsg = firstKey ? err.errors[firstKey]?.[0] : undefined;
       if (firstMsg) return firstMsg;
     }
-    return err.message || fallback;
+    if (err.message && !err.message.startsWith('<') && err.message !== 'Server Error') {
+      return err.message;
+    }
+    return fallback;
   }
   if (err instanceof Error && err.message) {
     if (err.message.includes('Network request failed') || err.message.includes('Failed to fetch')) {
       return 'تعذر الاتصال بالإنترنت. تحقق من الشبكة وحاول مجدداً.';
+    }
+    if (err.message.startsWith('<')) {
+      return fallback;
     }
     return err.message;
   }
@@ -133,12 +142,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const activeSlug = explicitSlug ?? session.tenantSlug;
   const activeToken = skipAuth ? null : session.token ?? (await getSecureToken());
 
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const isStorefrontPath = normalizedPath.startsWith('/storefront');
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Accept-Language': 'ar',
   };
 
-  if (activeSlug) {
+  if (activeSlug && (isStorefrontPath || explicitSlug !== undefined)) {
     headers['X-Tenant-Slug'] = activeSlug;
   }
 
@@ -146,16 +159,25 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers.Authorization = `Bearer ${activeToken}`;
   }
 
-  if (body !== undefined) {
+  if (body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+      method,
+      headers,
+      body: isFormData ? (body as BodyInit) : body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.',
+      undefined,
+      'NETWORK_ERROR',
+    );
+  }
 
   if (response.status === 204) {
     return undefined as T;
@@ -182,8 +204,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         tenantName: (parsed?.tenant_name as string | null | undefined) ?? null,
       });
     }
+    const rawMessage = parsed?.message as string | undefined;
     const message =
-      (parsed?.message as string | undefined) || `فشل الطلب (${response.status})`;
+      rawMessage && !rawMessage.startsWith('<') && rawMessage !== 'Server Error'
+        ? rawMessage
+        : `تعذر إتمام الطلب (${response.status}). يرجى المحاولة مرة أخرى.`;
     const errors = parsed?.errors as Record<string, string[]> | undefined;
     throw new ApiError(response.status, message, errors, code);
   }

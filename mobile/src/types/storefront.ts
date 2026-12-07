@@ -1,3 +1,8 @@
+export type UserRole = 'super_admin' | 'merchant_admin' | 'staff' | 'customer';
+export type UserStatus = 'active' | 'suspended';
+export type TenantStatus = 'pending_onboarding' | 'active' | 'suspended';
+export type ProductStatus = 'draft' | 'active' | 'out_of_stock' | 'archived';
+
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
@@ -53,11 +58,17 @@ export interface CustomerUser {
   name: string;
   email: string | null;
   phone: string | null;
-  role: 'customer';
-  status: 'active' | 'suspended';
+  role: UserRole;
+  roles?: UserRole[];
+  permissions?: string[];
+  status: UserStatus;
   locale: 'ar' | 'en';
+  impersonating?: boolean;
+  impersonated_tenant_id?: number | null;
   tenant: TenantConfig | null;
 }
+
+export type AuthUser = CustomerUser;
 
 export interface CategoryItem {
   id: number;
@@ -165,6 +176,8 @@ export interface OrderStatusHistoryEntry {
 export interface OrderSummary {
   id: number;
   tenant_id: number;
+  tenant_name?: string | null;
+  customer_id?: number;
   order_number: string;
   status: OrderStatus;
   payment_method: PaymentMethod;
@@ -219,4 +232,177 @@ export interface PaginationMeta {
 export interface ApiResponse<T, M = PaginationMeta> {
   data: T;
   meta?: M;
+}
+
+export interface StaffMember {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: UserRole;
+  status: UserStatus;
+  created_at: string | null;
+}
+
+export interface CustomerListItem {
+  id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  status: UserStatus;
+  orders_count: number;
+  total_spent: number;
+  created_at: string | null;
+}
+
+export interface ActiveCartItemEntry {
+  id: number;
+  product_id: number;
+  product_variant_id: number | null;
+  name: string;
+  variant_label: string | null;
+  image_url: string | null;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface ActiveCart {
+  id: number;
+  tenant_id: number;
+  tenant_name?: string | null;
+  status: string;
+  items_count: number;
+  subtotal: number;
+  last_activity_at: string | null;
+  customer: {
+    id: number;
+    name: string;
+    phone: string | null;
+    email: string | null;
+  } | null;
+  items?: ActiveCartItemEntry[];
+}
+
+export interface TenantRentPayment {
+  id: number;
+  billing_month: string;
+  amount: number | null;
+  is_paid: boolean;
+  paid_at: string | null;
+  note: string | null;
+  recorded_by_name: string | null;
+  updated_at: string | null;
+}
+
+export interface TenantSummary {
+  id: number;
+  uuid: string;
+  slug: string;
+  app_name: string;
+  status: TenantStatus;
+  logo_url: string | null;
+  logo_thumb_url: string | null;
+  colors: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  address: string | null;
+  delivery_area: string | null;
+  social_links: SocialLinks;
+  products_count: number;
+  orders_count: number;
+  total_sales: number;
+  current_month?: string;
+  current_month_rent_paid?: boolean;
+  current_month_rent_amount?: number | null;
+  current_month_rent_paid_at?: string | null;
+  onboarded_at: string | null;
+  suspended_at: string | null;
+  suspension_reason: string | null;
+  created_at: string | null;
+}
+
+export interface TenantDetail {
+  tenant: TenantSummary;
+  staff: StaffMember[];
+  stats?: {
+    products_count: number;
+    categories_count: number;
+    orders_count: number;
+    carts_count: number;
+    customers_count: number;
+    total_sales: number;
+  };
+  current_month?: string;
+  rent_payments?: TenantRentPayment[];
+}
+
+export interface AuditLogItem {
+  id: number;
+  action: string;
+  actor: { id: number; name: string; email: string | null } | null;
+  impersonator: { id: number; name: string; email: string | null } | null;
+  tenant: { id: number; app_name: string; slug: string } | null;
+  auditable_type: string | null;
+  auditable_id: number | null;
+  ip_address: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface MerchantOverviewData {
+  kpis: {
+    today_sales: number;
+    orders_today_count: number;
+    pending_orders_count: number;
+    active_carts_count: number;
+    low_stock_products_count: number;
+    total_customers_count: number;
+  };
+  weekly_series: {
+    date: string;
+    label: string;
+    revenue: number;
+    orders_count: number;
+  }[];
+  recent_orders: OrderSummary[];
+  top_products: {
+    product_id: number;
+    name: string;
+    total_qty: number | string;
+    total_revenue: number | string;
+  }[];
+}
+
+export interface AdminOverviewData {
+  kpis: {
+    total_revenue: number;
+    active_orders_count: number;
+    active_carts_count: number;
+    total_customers_count: number;
+    tenants_total: number;
+    tenants_active: number;
+    tenants_pending: number;
+    tenants_suspended: number;
+  };
+  weekly_series: {
+    date: string;
+    label: string;
+    revenue: number;
+    orders_count: number;
+  }[];
+  top_tenants: TenantSummary[];
+  recent_activity: AuditLogItem[];
+}
+
+export interface PlatformSettingsMap {
+  support_email: string;
+  support_phone: string | null;
+  maintenance_mode: boolean;
+  [key: string]: string | number | boolean | null | undefined;
 }

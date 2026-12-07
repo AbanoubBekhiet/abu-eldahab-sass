@@ -59,13 +59,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
-  const response = await fetch(url, {
-    method,
-    credentials: 'include',
-    headers,
-    body: preparedBody,
-    ...rest,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      credentials: 'include',
+      headers,
+      body: preparedBody,
+      ...rest,
+    });
+  } catch {
+    throw new ApiError(
+      'تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.',
+      0,
+      'NETWORK_ERROR',
+    );
+  }
 
   if (response.status === 204) {
     return undefined as T;
@@ -89,13 +98,26 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         }),
       );
     }
-    throw new ApiError(
-      payload?.message ?? 'حدث خطأ غير متوقع في الاتصال بالخادم',
-      response.status,
-      payload?.code,
-      payload?.errors,
-    );
+    const rawMessage = payload?.message?.trim() ?? '';
+    const friendlyMessage =
+      rawMessage && !rawMessage.startsWith('<') && rawMessage !== 'Server Error'
+        ? rawMessage
+        : 'حدث خطأ أثناء تنفيذ العملية. يرجى المحاولة مرة أخرى.';
+    throw new ApiError(friendlyMessage, response.status, payload?.code, payload?.errors);
   }
 
   return payload as T;
+}
+
+export function getFriendlyErrorMessage(
+  error: unknown,
+  fallback = 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.',
+): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  if (error instanceof Error && error.message && !error.message.includes('Failed to fetch')) {
+    return error.message;
+  }
+  return fallback;
 }

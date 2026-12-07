@@ -138,4 +138,10 @@ class Tenant extends Model implements HasMedia
     {
         return $this->hasMany(Cart::class);
     }
+
+    /** @return HasMany<TenantRentPayment, $this> */
+    public function rentPayments(): HasMany
+    {
+        return $this->hasMany(TenantRentPayment::class);
+    }
 }

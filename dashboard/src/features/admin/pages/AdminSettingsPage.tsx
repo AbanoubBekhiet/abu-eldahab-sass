@@ -37,10 +37,8 @@ export function AdminSettingsPage() {
   } = useForm<PlatformSettingsFormValues>({
     resolver: zodResolver(platformSettingsSchema),
     defaultValues: {
-      platform_name: '',
       support_email: '',
       support_phone: '',
-      default_currency: 'EGP',
       maintenance_mode: false,
     },
   });
@@ -48,10 +46,8 @@ export function AdminSettingsPage() {
   useEffect(() => {
     if (!settings) return;
     reset({
-      platform_name: String(settings.platform_name ?? ''),
       support_email: String(settings.support_email ?? ''),
       support_phone: settings.support_phone ? String(settings.support_phone) : '',
-      default_currency: String(settings.default_currency ?? 'EGP'),
       maintenance_mode: Boolean(settings.maintenance_mode),
     });
   }, [settings, reset]);
@@ -101,18 +97,6 @@ export function AdminSettingsPage() {
             <h2 className="font-headline text-title-lg text-on-surface">الإعدادات العامة للمنصة</h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label="اسم المنصة"
-                error={errors.platform_name?.message}
-                {...register('platform_name')}
-              />
-              <Input
-                label="العملة الافتراضية"
-                dir="ltr"
-                className="text-start"
-                error={errors.default_currency?.message}
-                {...register('default_currency')}
-              />
               <Input
                 label="بريد الدعم الفني"
                 type="email"

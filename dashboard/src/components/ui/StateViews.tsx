@@ -118,8 +118,23 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBo
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-surface flex items-center justify-center p-6">
-          <div className="max-w-md w-full">
-            <ErrorState onRetry={() => this.setState({ hasError: false })} />
+          <div className="max-w-md w-full flex flex-col gap-3">
+            <ErrorState
+              title="حدث خطأ غير متوقع"
+              message="واجه النظام مشكلة مؤقتة في عرض هذه الصفحة، ولن تتأثر بياناتك. يمكنك المحاولة مرة أخرى."
+              onRetry={() => this.setState({ hasError: false })}
+            />
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  this.setState({ hasError: false });
+                  window.location.assign('/');
+                }}
+              >
+                العودة إلى الرئيسية
+              </Button>
+            </div>
           </div>
         </div>
       );

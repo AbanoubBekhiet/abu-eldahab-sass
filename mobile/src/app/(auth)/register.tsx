@@ -1,33 +1,27 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from 'expo-router';
 import { Home, Lock, Mail, MapPin, Phone, Store, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchCart, registerCustomer } from '@/api/storefrontApi';
+import { registerCustomer } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
 import { MapLocationPicker } from '@/components/ui/MapLocationPicker';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
-import { queryKeys } from '@/lib/queryKeys';
 import { registerSchema, type RegisterValues } from '@/schemas/storefrontSchemas';
-import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
 export default function CustomerRegisterScreen() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const palette = useBrandTheme();
-  const tenantSlug = useSessionStore((s) => s.tenantSlug) ?? '';
+  const tenantSlug = useSessionStore((s) => s.tenantSlug);
   const tenantConfig = useSessionStore((s) => s.tenantConfig);
-  const setAuth = useSessionStore((s) => s.setAuth);
-  const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const showToast = useToastStore((s) => s.showToast);
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -58,10 +52,14 @@ export default function CustomerRegisterScreen() {
   const lngValue = useWatch({ control, name: 'longitude' });
 
   const onSubmit = async (values: RegisterValues) => {
+    if (!tenantSlug) {
+      router.replace('/(auth)/store-entry');
+      return;
+    }
     setServerError(null);
     setLoading(true);
     try {
-      const auth = await registerCustomer({
+      await registerCustomer({
         name: values.name,
         phone: values.phone,
         email: values.email || null,
@@ -74,24 +72,9 @@ export default function CustomerRegisterScreen() {
         longitude: values.longitude as number,
         locale: 'ar',
       });
-      await setAuth(auth.user, auth.token);
 
-      if (tenantSlug) {
-        queryClient.removeQueries({ queryKey: ['cart'] });
-        queryClient.removeQueries({ queryKey: ['favorites'] });
-        queryClient.removeQueries({ queryKey: ['addresses'] });
-        queryClient.removeQueries({ queryKey: ['orders'] });
-        const dbCart = await fetchCart();
-        replaceFromServer(tenantSlug, dbCart);
-        queryClient.setQueryData(queryKeys.cart(tenantSlug), dbCart);
-      }
-
-      showToast('تم إنشاء حسابك وحفظ عنوانك بنجاح', 'success');
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/(tabs)');
-      }
+      showToast('تم إنشاء حسابك بنجاح، يرجى تسجيل الدخول الآن', 'success');
+      router.replace('/(auth)/login');
     } catch (err) {
       setServerError(extractErrorMessage(err, 'تعذر إنشاء الحساب.'));
     } finally {
@@ -298,13 +281,6 @@ export default function CustomerRegisterScreen() {
               </Link>
               <Text className="font-body text-sm text-on-surface-muted">لديك حساب بالفعل؟</Text>
             </View>
-
-            <AppButton
-              label="تصفح المتجر أولاً كزائر"
-              variant="ghost"
-              size="sm"
-              onPress={() => router.replace('/(tabs)')}
-            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

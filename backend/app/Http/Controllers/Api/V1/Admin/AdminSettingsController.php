@@ -7,6 +7,7 @@ use App\Models\PlatformSetting;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class AdminSettingsController extends Controller
 {
@@ -22,16 +23,16 @@ class AdminSettingsController extends Controller
             $formatted[$setting->key] = is_array($raw) && array_key_exists('data', $raw) ? $raw['data'] : $raw;
         }
 
-        return response()->json(['data' => $formatted]);
+        return response()->json([
+            'data' => Arr::except($formatted, ['platform_name', 'default_currency']),
+        ]);
     }
 
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'platform_name' => ['sometimes', 'string', 'max:120'],
             'support_email' => ['sometimes', 'email', 'max:191'],
             'support_phone' => ['nullable', 'string', 'max:30'],
-            'default_currency' => ['sometimes', 'string', 'max:8'],
             'maintenance_mode' => ['sometimes', 'boolean'],
         ]);
 

@@ -28,7 +28,6 @@ export function CreateTenantDialog({ open, onOpenChange }: CreateTenantDialogPro
     resolver: zodResolver(createTenantSchema),
     defaultValues: {
       app_name: '',
-      slug: '',
       admin_name: '',
       admin_email: '',
       admin_phone: '',
@@ -77,15 +76,6 @@ export function CreateTenantDialog({ open, onOpenChange }: CreateTenantDialogPro
           placeholder="مثال: أسواق السلام"
           error={errors.app_name?.message}
           {...register('app_name')}
-        />
-
-        <Input
-          label="المعرّف الفريد Slug (اختياري — يُولّد تلقائياً)"
-          dir="ltr"
-          className="text-start"
-          placeholder="alsalam-market"
-          error={errors.slug?.message}
-          {...register('slug')}
         />
 
         <div className="pt-2 border-t border-outline-subtle flex flex-col gap-3">

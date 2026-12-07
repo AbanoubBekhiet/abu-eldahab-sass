@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import {
   addressSchema,
@@ -12,6 +13,7 @@ import {
   computeCartTotals,
   useCartStore,
 } from '@/stores/cartStore';
+import { useSessionStore } from '@/stores/sessionStore';
 import {
   buildMerchantPalette,
   pickContrastText,
@@ -203,5 +205,81 @@ describe('Storefront Arabic Zod schemas', () => {
     expect(formatNumber(0)).toBe('0');
     expect(formatNumber(1020)).toBe('1,020');
     expect(formatCurrency(150.5, 'EGP')).toBe('150.5 ج.م');
+  });
+
+  it('normalizes technical network/HTML errors cleanly and preserves chosen store across customer logout', async () => {
+    expect(extractErrorMessage(new Error('Network request failed'))).toContain('تعذر الاتصال بالإنترنت');
+    expect(extractErrorMessage(new Error('<html>500</html>'), 'فشل الطلب')).toBe('فشل الطلب');
+
+    const session = useSessionStore.getState();
+    session.setTenantSlug('alkhair');
+    await session.setAuth(
+      {
+        id: 1,
+        tenant_id: 2,
+        name: 'عميل الخير',
+        email: null,
+        phone: '+201000000000',
+        role: 'customer',
+        status: 'active',
+        locale: 'ar',
+        tenant: null,
+      },
+      'cust-token-1',
+    );
+    await useSessionStore.getState().clearAuth();
+
+    expect(useSessionStore.getState().token).toBeNull();
+    expect(useSessionStore.getState().user).toBeNull();
+    expect(useSessionStore.getState().tenantSlug).toBe('alkhair');
+
+    await useSessionStore.getState().setAuth(
+      {
+        id: 99,
+        tenant_id: null,
+        name: 'مدير المنصة',
+        email: 'admin@tatbeky.app',
+        phone: null,
+        role: 'super_admin',
+        status: 'active',
+        locale: 'ar',
+        tenant: null,
+      },
+      'admin-tok-1',
+    );
+    await useSessionStore.getState().startImpersonation(
+      {
+        id: 99,
+        tenant_id: 2,
+        name: 'مدير المنصة',
+        email: 'admin@tatbeky.app',
+        phone: null,
+        role: 'super_admin',
+        status: 'active',
+        locale: 'ar',
+        impersonating: true,
+        impersonated_tenant_id: 2,
+        tenant: null,
+      },
+      'imp-tok-2',
+    );
+    expect(useSessionStore.getState().token).toBe('imp-tok-2');
+    expect(useSessionStore.getState().originalAdminToken).toBe('admin-tok-1');
+
+    await useSessionStore.getState().finishImpersonation({
+      id: 99,
+      tenant_id: null,
+      name: 'مدير المنصة',
+      email: 'admin@tatbeky.app',
+      phone: null,
+      role: 'super_admin',
+      status: 'active',
+      locale: 'ar',
+      impersonating: false,
+      impersonated_tenant_id: null,
+      tenant: null,
+    });
+    expect(useSessionStore.getState().token).toBe('admin-tok-1');
+    expect(useSessionStore.getState().originalAdminToken).toBeNull();
   });
 });

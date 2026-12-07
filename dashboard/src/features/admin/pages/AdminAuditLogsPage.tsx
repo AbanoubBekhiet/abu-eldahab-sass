@@ -19,6 +19,7 @@ const ACTION_LABELS = {
   'tenant.created': 'إنشاء متجر جديد',
   'tenant.suspended': 'إيقاف متجر',
   'tenant.activated': 'تفعيل متجر',
+  'tenant.rent_payment_updated': 'تحديث سداد إيجار متجر',
   'impersonation.started': 'بدء جلسة انتحال',
   'impersonation.ended': 'إنهاء جلسة انتحال',
   'platform_settings.updated': 'تحديث إعدادات المنصة',
@@ -36,6 +37,7 @@ const ACTION_BADGE_TONE: Record<string, 'primary' | 'warning' | 'danger' | 'succ
     'tenant.created': 'success',
     'tenant.suspended': 'danger',
     'tenant.activated': 'success',
+    'tenant.rent_payment_updated': 'success',
     'impersonation.started': 'warning',
     'impersonation.ended': 'neutral',
     'platform_settings.updated': 'primary',
@@ -170,6 +172,10 @@ export function AdminAuditLogsPage() {
                 { value: 'tenant.created', label: ACTION_LABELS['tenant.created'] },
                 { value: 'tenant.suspended', label: ACTION_LABELS['tenant.suspended'] },
                 { value: 'tenant.activated', label: ACTION_LABELS['tenant.activated'] },
+                {
+                  value: 'tenant.rent_payment_updated',
+                  label: ACTION_LABELS['tenant.rent_payment_updated'],
+                },
                 { value: 'impersonation.started', label: ACTION_LABELS['impersonation.started'] },
                 { value: 'impersonation.ended', label: ACTION_LABELS['impersonation.ended'] },
                 {

@@ -92,3 +92,61 @@ it('allows super admin to suspend, activate, view cross-tenant orders, and imper
     expect($settingsAudit?->impersonated_by_user_id)->toBe($superAdmin->id)
         ->and($settingsAudit?->tenant_id)->toBe($tenant->id);
 });
+
+it('allows super admin to inspect tenant profile and record monthly rent payments', function (): void {
+    $superAdmin = User::factory()->create(['tenant_id' => null, 'email' => 'owner2@saas.test']);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    $tenant = Tenant::factory()->create(['slug' => 'rent-tracked-store', 'app_name' => 'متجر الإيجار']);
+    Sanctum::actingAs($superAdmin);
+
+    $billingMonth = now()->format('Y-m');
+
+    $this->getJson("/api/v1/admin/tenants/{$tenant->id}")
+        ->assertOk()
+        ->assertJsonPath('data.tenant.app_name', 'متجر الإيجار')
+        ->assertJsonPath('data.tenant.current_month_rent_paid', false)
+        ->assertJsonPath('data.current_month', $billingMonth);
+
+    $this->postJson("/api/v1/admin/tenants/{$tenant->id}/rent-payments", [
+        'billing_month' => $billingMonth,
+        'is_paid' => true,
+        'amount' => 1500,
+        'note' => 'تم الدفع نقداً',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.rent_payment.billing_month', $billingMonth)
+        ->assertJsonPath('data.rent_payment.is_paid', true)
+        ->assertJsonPath('data.rent_payment.amount', 1500)
+        ->assertJsonPath('data.tenant.current_month_rent_paid', true);
+
+    $this->getJson('/api/v1/admin/tenants')
+        ->assertOk()
+        ->assertJsonPath('data.0.current_month_rent_paid', true);
+
+    $this->postJson("/api/v1/admin/tenants/{$tenant->id}/rent-payments", [
+        'billing_month' => $billingMonth,
+        'is_paid' => false,
+        'note' => 'تعديل حالة الدفع',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.tenant.current_month_rent_paid', false);
+
+    expect(AuditLog::query()->where('action', 'tenant.rent_payment_updated')->count())->toBe(2);
+});
+
+it('omits platform_name and default_currency from admin platform settings', function (): void {
+    $superAdmin = User::factory()->create(['tenant_id' => null, 'email' => 'owner3@saas.test']);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+    Sanctum::actingAs($superAdmin);
+
+    $this->patchJson('/api/v1/admin/settings', [
+        'support_email' => 'support@example.test',
+        'support_phone' => '01000000000',
+        'maintenance_mode' => false,
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.support_email', 'support@example.test')
+        ->assertJsonMissingPath('data.platform_name')
+        ->assertJsonMissingPath('data.default_currency');
+});

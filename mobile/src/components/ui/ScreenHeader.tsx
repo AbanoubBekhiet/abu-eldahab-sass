@@ -9,6 +9,7 @@ interface ScreenHeaderProps {
   title: string;
   subtitle?: string;
   showBack?: boolean;
+  onBack?: () => void;
   rightAction?: ReactNode;
 }
 
@@ -16,6 +17,7 @@ export function ScreenHeader({
   title,
   subtitle,
   showBack = true,
+  onBack,
   rightAction,
 }: ScreenHeaderProps) {
   const router = useRouter();
@@ -30,7 +32,9 @@ export function ScreenHeader({
       <View className="flex-row items-center justify-between gap-3">
         {showBack ? (
           <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+            onPress={() =>
+              onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/(tabs)')
+            }
             accessibilityRole="button"
             accessibilityLabel="رجوع"
             className="h-[44px] w-[44px] items-center justify-center rounded-full border border-outline-subtle bg-surface"

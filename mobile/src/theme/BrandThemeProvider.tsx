@@ -11,7 +11,10 @@ export function useBrandTheme(): BrandPalette {
 }
 
 export function BrandThemeProvider({ children }: { children: ReactNode }) {
-  const colors = useSessionStore((s) => s.tenantConfig?.colors ?? null);
+  const storeColors = useSessionStore((s) => s.tenantConfig?.colors ?? null);
+  const userColors = useSessionStore((s) => s.user?.tenant?.colors ?? null);
+  const userRole = useSessionStore((s) => s.user?.role ?? null);
+  const colors = userRole && userRole !== 'customer' ? userColors : storeColors;
 
   const palette = useMemo(() => buildMerchantPalette(colors), [colors]);
 

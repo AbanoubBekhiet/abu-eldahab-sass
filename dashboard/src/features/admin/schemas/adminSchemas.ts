@@ -4,16 +4,6 @@ const hexColorRegex = /^#[0-9A-Fa-f]{6}$/;
 
 export const createTenantSchema = z.object({
   app_name: z.string().trim().min(2, 'اسم المتجر مطلوب (حرفان على الأقل)').max(120),
-  slug: z
-    .string()
-    .trim()
-    .max(80)
-    .refine(
-      (val) => val === '' || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(val),
-      'المعرّف (Slug) يجب أن يحتوي على حروف إنجليزية صغيرة وأرقام وشرطة فقط',
-    )
-    .optional()
-    .or(z.literal('')),
   admin_name: z.string().trim().min(2, 'اسم صاحب المتجر مطلوب').max(120),
   admin_email: z.string().trim().email('البريد الإلكتروني غير صحيح').max(191),
   admin_phone: z.string().trim().max(30).optional().or(z.literal('')),
@@ -26,10 +16,8 @@ export const createTenantSchema = z.object({
 export type CreateTenantFormValues = z.infer<typeof createTenantSchema>;
 
 export const platformSettingsSchema = z.object({
-  platform_name: z.string().trim().min(2, 'اسم المنصة مطلوب').max(120),
   support_email: z.string().trim().email('بريد الدعم الفني غير صحيح').max(191),
   support_phone: z.string().trim().max(30).optional().or(z.literal('')),
-  default_currency: z.string().trim().min(1, 'العملة الافتراضية مطلوبة').max(8),
   maintenance_mode: z.boolean(),
 });
 

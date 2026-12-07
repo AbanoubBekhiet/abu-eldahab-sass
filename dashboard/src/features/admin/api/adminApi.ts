@@ -10,6 +10,7 @@ import type {
   PlatformSettingsMap,
   TenantConfig,
   TenantDetail,
+  TenantRentPayment,
   TenantSummary,
 } from '@/types/api';
 import type { CreateTenantFormValues, PlatformSettingsFormValues } from '../schemas/adminSchemas';
@@ -61,7 +62,6 @@ export async function createAdminTenantApi(values: CreateTenantFormValues): Prom
     method: 'POST',
     body: {
       app_name: values.app_name,
-      slug: values.slug || null,
       admin_name: values.admin_name,
       admin_email: values.admin_email,
       admin_phone: values.admin_phone || null,
@@ -76,6 +76,24 @@ export async function createAdminTenantApi(values: CreateTenantFormValues): Prom
 
 export async function fetchAdminTenantDetailApi(tenantId: number): Promise<TenantDetail> {
   const res = await apiRequest<ApiResponse<TenantDetail>>(`/admin/tenants/${tenantId}`);
+  return res.data;
+}
+
+export async function recordAdminTenantRentPaymentApi(
+  tenantId: number,
+  payload: {
+    billing_month?: string;
+    is_paid: boolean;
+    amount?: number | null;
+    note?: string | null;
+  },
+): Promise<{ rent_payment: TenantRentPayment; tenant: TenantSummary }> {
+  const res = await apiRequest<
+    ApiResponse<{ rent_payment: TenantRentPayment; tenant: TenantSummary }>
+  >(`/admin/tenants/${tenantId}/rent-payments`, {
+    method: 'POST',
+    body: payload,
+  });
   return res.data;
 }
 
@@ -171,10 +189,8 @@ export async function updateAdminSettingsApi(
   const res = await apiRequest<ApiResponse<PlatformSettingsMap>>('/admin/settings', {
     method: 'PATCH',
     body: {
-      platform_name: values.platform_name,
       support_email: values.support_email,
       support_phone: values.support_phone || null,
-      default_currency: values.default_currency,
       maintenance_mode: values.maintenance_mode,
     },
   });

@@ -16,6 +16,7 @@ interface SessionState {
   tenantSuspended: TenantSuspensionInfo | null;
   user: CustomerUser | null;
   token: string | null;
+  originalAdminToken: string | null;
   hydrated: boolean;
   hydrateSession: () => Promise<void>;
   setTenantSlug: (slug: string | null) => void;
@@ -23,6 +24,8 @@ interface SessionState {
   setTenantSuspended: (info: TenantSuspensionInfo | null) => void;
   clearTenantSuspended: () => void;
   setAuth: (user: CustomerUser, token: string) => Promise<void>;
+  startImpersonation: (user: CustomerUser, impersonationToken: string) => Promise<void>;
+  finishImpersonation: (adminUser: CustomerUser) => Promise<void>;
   setUser: (user: CustomerUser | null) => void;
   clearAuth: () => Promise<void>;
   resetStore: () => Promise<void>;
@@ -38,6 +41,7 @@ export const useSessionStore = create<SessionState>()(
       tenantSuspended: null,
       user: null,
       token: null,
+      originalAdminToken: null,
       hydrated: false,
 
       hydrateSession: async () => {
@@ -87,17 +91,79 @@ export const useSessionStore = create<SessionState>()(
       setAuth: async (user, token) => {
         useCartStore.getState().clearAll();
         await setSecureToken(token);
-        set({ user, token });
+        if (user.role === 'customer') {
+          set({
+            user,
+            token,
+            originalAdminToken: null,
+            tenantConfig: user.tenant ?? get().tenantConfig,
+            tenantSlug: user.tenant?.slug ?? get().tenantSlug,
+          });
+        } else {
+          set({
+            user,
+            token,
+            originalAdminToken: null,
+            tenantSuspended:
+              user.tenant?.status === 'suspended'
+                ? {
+                    reason: user.tenant.suspension_reason ?? null,
+                    tenantName: user.tenant.app_name ?? null,
+                  }
+                : null,
+          });
+        }
+      },
+
+      startImpersonation: async (user, impersonationToken) => {
+        const currentToken = get().originalAdminToken ?? get().token;
+        await setSecureToken(impersonationToken);
+        set({
+          user,
+          token: impersonationToken,
+          originalAdminToken: currentToken,
+          tenantSuspended: null,
+        });
+      },
+
+      finishImpersonation: async (adminUser) => {
+        const restoreToken = get().originalAdminToken;
+        if (restoreToken) {
+          await setSecureToken(restoreToken);
+          set({
+            user: adminUser,
+            token: restoreToken,
+            originalAdminToken: null,
+            tenantSuspended: null,
+          });
+        } else {
+          await setSecureToken(null);
+          set({
+            user: null,
+            token: null,
+            originalAdminToken: null,
+            tenantSuspended: null,
+          });
+        }
       },
 
       setUser: (user) => {
-        set({ user });
+        set({
+          user,
+          tenantSuspended:
+            user && user.role !== 'customer' && user.tenant?.status === 'suspended'
+              ? {
+                  reason: user.tenant.suspension_reason ?? null,
+                  tenantName: user.tenant.app_name ?? null,
+                }
+              : get().tenantSuspended,
+        });
       },
 
       clearAuth: async () => {
         useCartStore.getState().clearAll();
         await setSecureToken(null);
-        set({ user: null, token: null });
+        set({ user: null, token: null, originalAdminToken: null, tenantSuspended: null });
       },
 
       resetStore: async () => {
@@ -109,6 +175,7 @@ export const useSessionStore = create<SessionState>()(
           tenantSuspended: null,
           user: null,
           token: null,
+          originalAdminToken: null,
         });
       },
     }),
@@ -119,6 +186,7 @@ export const useSessionStore = create<SessionState>()(
         tenantSlug: state.tenantSlug,
         tenantConfig: state.tenantConfig,
         user: state.user,
+        originalAdminToken: state.originalAdminToken,
       }),
     },
   ),
