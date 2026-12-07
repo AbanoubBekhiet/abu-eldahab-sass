@@ -163,7 +163,14 @@ export const useSessionStore = create<SessionState>()(
       clearAuth: async () => {
         useCartStore.getState().clearAll();
         await setSecureToken(null);
-        set({ user: null, token: null, originalAdminToken: null, tenantSuspended: null });
+        set({
+          tenantSlug: null,
+          tenantConfig: null,
+          tenantSuspended: null,
+          user: null,
+          token: null,
+          originalAdminToken: null,
+        });
       },
 
       resetStore: async () => {

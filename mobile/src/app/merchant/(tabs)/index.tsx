@@ -31,7 +31,7 @@ export default function MerchantOverviewScreen() {
     <SafeAreaView className="flex-1 bg-surface" edges={['top']}>
       <View className="border-b border-outline-subtle bg-surface-card px-4 py-3 flex-row items-center justify-between">
         <Pressable
-          onPress={() => router.push('/(merchant)/notifications')}
+          onPress={() => router.push('/merchant/notifications')}
           className="h-10 w-10 items-center justify-center rounded-full border border-outline-subtle bg-surface"
           accessibilityLabel="الإشعارات"
         >
@@ -83,7 +83,7 @@ export default function MerchantOverviewScreen() {
               <KpiCard
                 label="السلال النشطة"
                 value={formatNumber(data.kpis.active_carts_count)}
-                onPress={() => router.push('/(merchant)/active-carts')}
+                onPress={() => router.push('/merchant/active-carts')}
               />
               <KpiCard
                 label="نواقص المخزون"
@@ -95,7 +95,7 @@ export default function MerchantOverviewScreen() {
             <View className="rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
               <View className="flex-row items-center justify-between">
                 <Pressable
-                  onPress={() => router.navigate('/(merchant)/(tabs)/orders')}
+                  onPress={() => router.navigate('/merchant/orders')}
                   className="flex-row items-center gap-1"
                 >
                   <ArrowLeft size={14} color={palette.primary} />

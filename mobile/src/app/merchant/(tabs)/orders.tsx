@@ -107,21 +107,23 @@ export default function MerchantOrdersScreen() {
   };
 
   const renderOrder = ({ item }: { item: OrderSummary }) => (
-    <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
-      <Pressable onPress={() => void openDetail(item)} className="gap-1.5">
-        <View className="flex-row items-center justify-between gap-2">
-          <DropdownSelect
-            title="تغيير حالة الطلب"
-            compact
-            value={item.status}
-            disabled={statusMutation.isPending}
-            options={ORDER_STATUS_OPTIONS}
-            onSelect={(nextStatus) =>
-              statusMutation.mutate({ orderId: item.id, status: nextStatus })
-            }
-          />
+    <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-2.5">
+      <View className="flex-row items-center justify-between gap-2">
+        <DropdownSelect
+          title="تغيير حالة الطلب"
+          compact
+          value={item.status}
+          disabled={statusMutation.isPending}
+          options={ORDER_STATUS_OPTIONS}
+          onSelect={(nextStatus) =>
+            statusMutation.mutate({ orderId: item.id, status: nextStatus })
+          }
+        />
+        <Pressable onPress={() => void openDetail(item)}>
           <Text className="font-headline text-sm text-on-surface">#{item.order_number}</Text>
-        </View>
+        </Pressable>
+      </View>
+      <Pressable onPress={() => void openDetail(item)} className="gap-1">
         <View className="flex-row items-center justify-between">
           <Text className="font-headline text-sm text-primary">{formatCurrency(item.total)}</Text>
           <Text className="font-body text-xs text-on-surface-muted">
@@ -274,7 +276,7 @@ export default function MerchantOrdersScreen() {
                       onPress={() => {
                         const cid = detailOrder.customer_id;
                         setSelectedOrderId(null);
-                        if (cid) router.push(`/(merchant)/customer/${cid}`);
+                        if (cid) router.push(`/merchant/customer/${cid}`);
                       }}
                       fullWidth
                     />

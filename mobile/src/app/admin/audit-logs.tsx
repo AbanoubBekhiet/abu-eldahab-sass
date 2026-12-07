@@ -58,7 +58,7 @@ export default function AdminAuditLogsScreen() {
         title="سجل التدقيق"
         subtitle="جميع الحركات المسجلة على المنصة"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(admin)/(tabs)/settings')
+          router.canGoBack() ? router.back() : router.replace('/admin/settings')
         }
       />
       {logsQuery.isLoading ? (

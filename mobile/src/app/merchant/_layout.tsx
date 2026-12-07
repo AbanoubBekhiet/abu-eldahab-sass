@@ -15,7 +15,7 @@ export default function MerchantRootLayout() {
   }
 
   if (user.role === 'super_admin' && !user.impersonating) {
-    return <Redirect href="/(admin)/(tabs)" />;
+    return <Redirect href="/admin" />;
   }
 
   if (user.role === 'customer') {
@@ -27,7 +27,7 @@ export default function MerchantRootLayout() {
   }
 
   if (user.tenant && !user.tenant.onboarded_at && !pathname.includes('/onboarding')) {
-    return <Redirect href="/(merchant)/onboarding" />;
+    return <Redirect href="/merchant/onboarding" />;
   }
 
   return (

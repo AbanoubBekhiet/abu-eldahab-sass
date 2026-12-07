@@ -236,7 +236,8 @@ describe('Storefront Arabic Zod schemas', () => {
 
     expect(useSessionStore.getState().token).toBeNull();
     expect(useSessionStore.getState().user).toBeNull();
-    expect(useSessionStore.getState().tenantSlug).toBe('alkhair');
+    expect(useSessionStore.getState().tenantSlug).toBeNull();
+    expect(useSessionStore.getState().tenantConfig).toBeNull();
 
     await useSessionStore.getState().setAuth(
       {

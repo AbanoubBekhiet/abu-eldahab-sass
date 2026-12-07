@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
 const ADMIN_TABS = [
-  { name: 'index', href: '/(admin)/(tabs)' as const, match: 'index', label: 'الرئيسية', Icon: BarChart3 },
-  { name: 'tenants', href: '/(admin)/(tabs)/tenants' as const, match: 'tenants', label: 'المنصات', Icon: Store },
-  { name: 'orders', href: '/(admin)/(tabs)/orders' as const, match: 'orders', label: 'الطلبات', Icon: ReceiptText },
-  { name: 'settings', href: '/(admin)/(tabs)/settings' as const, match: 'settings', label: 'الإدارة', Icon: Sliders },
+  { name: 'index', href: '/admin' as const, match: 'index', label: 'الرئيسية', Icon: BarChart3 },
+  { name: 'tenants', href: '/admin/tenants' as const, match: 'tenants', label: 'المنصات', Icon: Store },
+  { name: 'orders', href: '/admin/orders' as const, match: 'orders', label: 'الطلبات', Icon: ReceiptText },
+  { name: 'settings', href: '/admin/settings' as const, match: 'settings', label: 'الإدارة', Icon: Sliders },
 ];
 
 function AdminTabBar() {
@@ -25,8 +25,8 @@ function AdminTabBar() {
       {ADMIN_TABS.map((tab) => {
         const isFocused =
           tab.match === 'index'
-            ? pathname === '/' || pathname === '/(admin)' || pathname.endsWith('/(tabs)')
-            : pathname.endsWith(`/${tab.match}`);
+            ? pathname === '/admin' || pathname === '/admin/' || pathname === '/admin/(tabs)'
+            : pathname.startsWith(`/admin/${tab.match}`);
         const color = isFocused ? palette.primary : palette.onSurfaceSubtle;
         const Icon = tab.Icon;
 

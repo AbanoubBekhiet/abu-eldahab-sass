@@ -148,7 +148,7 @@ export default function MerchantSettingsScreen() {
         title="إعدادات المتجر"
         subtitle="بيانات المتجر والألوان ورسوم التوصيل"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+          router.canGoBack() ? router.back() : router.replace('/merchant/more')
         }
       />
 

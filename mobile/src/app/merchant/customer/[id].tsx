@@ -176,7 +176,7 @@ export default function MerchantCustomerDetailScreen() {
         title={detail ? `بروفايل ${detail.customer.name}` : 'بروفايل العميل'}
         subtitle="بيانات التواصل والموقع وسجل الطلبات"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(merchant)/customers')
+          router.canGoBack() ? router.back() : router.replace('/merchant/customers')
         }
       />
 

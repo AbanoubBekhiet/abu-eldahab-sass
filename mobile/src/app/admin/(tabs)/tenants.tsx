@@ -109,7 +109,7 @@ export default function AdminTenantsScreen() {
     const st = TENANT_STATUS_DISPLAY[item.status];
     return (
       <Pressable
-        onPress={() => router.push(`/(admin)/tenant/${item.id}`)}
+        onPress={() => router.push(`/admin/tenant/${item.id}`)}
         className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3"
       >
         <View className="flex-row items-center justify-between gap-3">

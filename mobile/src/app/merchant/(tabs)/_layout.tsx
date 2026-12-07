@@ -5,11 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
 const MERCHANT_TABS = [
-  { name: 'index', href: '/(merchant)/(tabs)' as const, match: 'index', label: 'الرئيسية', Icon: BarChart3 },
-  { name: 'orders', href: '/(merchant)/(tabs)/orders' as const, match: 'orders', label: 'الطلبات', Icon: ReceiptText },
-  { name: 'products', href: '/(merchant)/(tabs)/products' as const, match: 'products', label: 'المنتجات', Icon: Package },
-  { name: 'categories', href: '/(merchant)/(tabs)/categories' as const, match: 'categories', label: 'الأقسام', Icon: FolderTree },
-  { name: 'more', href: '/(merchant)/(tabs)/more' as const, match: 'more', label: 'المزيد', Icon: Menu },
+  { name: 'index', href: '/merchant' as const, match: 'index', label: 'الرئيسية', Icon: BarChart3 },
+  { name: 'orders', href: '/merchant/orders' as const, match: 'orders', label: 'الطلبات', Icon: ReceiptText },
+  { name: 'products', href: '/merchant/products' as const, match: 'products', label: 'المنتجات', Icon: Package },
+  { name: 'categories', href: '/merchant/categories' as const, match: 'categories', label: 'الأقسام', Icon: FolderTree },
+  { name: 'more', href: '/merchant/more' as const, match: 'more', label: 'المزيد', Icon: Menu },
 ];
 
 function MerchantTabBar() {
@@ -26,8 +26,8 @@ function MerchantTabBar() {
       {MERCHANT_TABS.map((tab) => {
         const isFocused =
           tab.match === 'index'
-            ? pathname === '/' || pathname === '/(merchant)' || pathname.endsWith('/(tabs)')
-            : pathname.endsWith(`/${tab.match}`);
+            ? pathname === '/merchant' || pathname === '/merchant/' || pathname === '/merchant/(tabs)'
+            : pathname.startsWith(`/merchant/${tab.match}`);
         const color = isFocused ? palette.primary : palette.onSurfaceSubtle;
         const Icon = tab.Icon;
 

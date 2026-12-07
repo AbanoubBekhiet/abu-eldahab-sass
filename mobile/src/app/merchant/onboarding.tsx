@@ -49,7 +49,7 @@ export default function MerchantOnboardingScreen() {
       }
       queryClient.clear();
       showToast('تم تفعيل متجرك بنجاح وأصبح نشطاً الآن!', 'success');
-      router.replace('/(merchant)/(tabs)');
+      router.replace('/merchant');
     },
     onError: (err) => showToast(extractErrorMessage(err, 'تعذر إكمال إعداد المتجر.'), 'error'),
   });

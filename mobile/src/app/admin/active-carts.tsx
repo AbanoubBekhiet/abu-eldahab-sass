@@ -57,7 +57,7 @@ export default function AdminActiveCartsScreen() {
         title="السلال النشطة"
         subtitle="متابعة سلال الشراء عبر جميع المتاجر"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(admin)/(tabs)/settings')
+          router.canGoBack() ? router.back() : router.replace('/admin/settings')
         }
       />
       {cartsQuery.isLoading ? (

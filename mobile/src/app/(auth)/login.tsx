@@ -9,7 +9,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { loginManagementApi } from '@/api/managementApi';
 import { fetchCart, loginCustomer, loginCustomerDirect } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
-import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
@@ -28,7 +27,6 @@ export default function UnifiedLoginScreen() {
   const queryClient = useQueryClient();
   const palette = useBrandTheme();
   const tenantSlug = useSessionStore((s) => s.tenantSlug) ?? '';
-  const tenantConfig = useSessionStore((s) => s.tenantConfig);
   const setAuth = useSessionStore((s) => s.setAuth);
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const showToast = useToastStore((s) => s.showToast);
@@ -97,11 +95,11 @@ export default function UnifiedLoginScreen() {
       showToast(`أهلاً بك يا ${auth.user.name}`, 'success');
 
       if (auth.user.role === 'super_admin' && !auth.user.impersonating) {
-        router.replace('/(admin)/(tabs)');
+        router.replace('/admin');
       } else if (auth.user.tenant && !auth.user.tenant.onboarded_at) {
-        router.replace('/(merchant)/onboarding');
+        router.replace('/merchant/onboarding');
       } else {
-        router.replace('/(merchant)/(tabs)');
+        router.replace('/merchant');
       }
     } catch (err) {
       setServerError(extractErrorMessage(err, 'بيانات دخول الإدارة غير صحيحة.'));
@@ -115,9 +113,7 @@ export default function UnifiedLoginScreen() {
       <ScreenHeader
         title="تسجيل الدخول"
         subtitle={
-          mode === 'management'
-            ? 'بوابة الإدارة والتجار والسب أدمن'
-            : tenantConfig?.app_name ?? 'بوابة العميل'
+          mode === 'management' ? 'بوابة الإدارة والتجار والسب أدمن' : 'بوابة العميل'
         }
         showBack={false}
       />
@@ -247,48 +243,14 @@ export default function UnifiedLoginScreen() {
                     <Text className="font-body text-xs leading-5 text-on-ice-surface text-right">
                       اختر المتجر الذي ترغب في التسجيل به أولاً ثم أدخل بياناتك وعنوان التوصيل على الخريطة.
                     </Text>
-                    {tenantConfig ? (
-                      <View className="gap-2">
-                        <AppButton
-                          label={`التسجيل في ${tenantConfig.app_name}`}
-                          onPress={() => router.push('/(auth)/register')}
-                          fullWidth
-                        />
-                        <AppButton
-                          label="اختيار متجر آخر"
-                          variant="outline"
-                          size="sm"
-                          onPress={() => router.push('/(auth)/store-entry')}
-                          fullWidth
-                        />
-                      </View>
-                    ) : (
-                      <AppButton
-                        label="اختيار المتجر وملء البيانات"
-                        onPress={() => router.push('/(auth)/store-entry')}
-                        fullWidth
-                      />
-                    )}
+                    <AppButton
+                      label="اختيار المتجر وملء البيانات"
+                      onPress={() => router.push('/(auth)/store-entry')}
+                      fullWidth
+                    />
                   </View>
                 ) : (
                   <>
-                    {tenantConfig ? (
-                      <View className="flex-row items-center justify-end gap-3 rounded-lg border border-outline bg-ice-surface p-3">
-                        <Text className="flex-1 font-headline text-sm text-on-ice-surface text-right">
-                          {tenantConfig.app_name}
-                        </Text>
-                        <View
-                          style={{ backgroundColor: tenantConfig.colors.primary }}
-                          className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle"
-                        >
-                          <AppImage
-                            uri={tenantConfig.logo_thumb_url ?? tenantConfig.logo_url}
-                            fallback={<Store size={18} color={palette.onPrimary} />}
-                          />
-                        </View>
-                      </View>
-                    ) : null}
-
                     <Controller
                       control={control}
                       name="identifier"

@@ -216,7 +216,7 @@ export default function AdminTenantProfileMobileScreen() {
       await startImpersonation(res.user, res.token);
       queryClient.clear();
       showToast(`دخلت بوضع الانتحال إلى ${res.impersonated_tenant.app_name}`, 'info');
-      router.replace('/(merchant)/(tabs)');
+      router.replace('/merchant');
     },
     onError: (err) => showToast(extractErrorMessage(err, 'تعذر بدء الانتحال.'), 'error'),
   });
@@ -230,7 +230,7 @@ export default function AdminTenantProfileMobileScreen() {
         title={tenant ? tenant.app_name : 'بروفايل المنصة'}
         subtitle="بيانات المنصة وسداد الإيجار الشهري"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(admin)/(tabs)/tenants')
+          router.canGoBack() ? router.back() : router.replace('/admin/tenants')
         }
       />
 

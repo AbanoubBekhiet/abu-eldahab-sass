@@ -132,14 +132,14 @@ export default function AdminSettingsScreen() {
         {/* Oversight Sub-routes */}
         <View className="flex-row gap-2.5">
           <Pressable
-            onPress={() => router.push('/(admin)/active-carts')}
+            onPress={() => router.push('/admin/active-carts')}
             className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center gap-1.5"
           >
             <ShoppingCart size={20} color={palette.primary} />
             <Text className="font-title text-xs text-on-surface">السلال النشطة</Text>
           </Pressable>
           <Pressable
-            onPress={() => router.push('/(admin)/audit-logs')}
+            onPress={() => router.push('/admin/audit-logs')}
             className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center gap-1.5"
           >
             <ClipboardList size={20} color={palette.primary} />

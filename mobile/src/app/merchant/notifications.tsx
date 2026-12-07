@@ -47,7 +47,7 @@ export default function MerchantNotificationsScreen() {
         title="إشعارات المتجر"
         subtitle="الطلبات والعملاء الجدد والتنبيهات"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+          router.canGoBack() ? router.back() : router.replace('/merchant/more')
         }
       />
 

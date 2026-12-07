@@ -1,15 +1,8 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useRouter } from 'expo-router';
-import {
-  Clock,
-  Home,
-  ShoppingBag,
-  Trash2,
-  Zap,
-} from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useRouter } from 'expo-router';
+import { ShoppingBag, Trash2 } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -29,7 +22,6 @@ import { useCartActions } from '@/hooks/useCartActions';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
-import { checkoutSchema, type CheckoutValues } from '@/schemas/storefrontSchemas';
 import { computeCartTotals, useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -72,51 +64,18 @@ export default function CartCheckoutScreen() {
   const {
     control,
     handleSubmit,
-    setValue,
     formState: { errors },
-  } = useForm<CheckoutValues>({
-    resolver: zodResolver(checkoutSchema),
+  } = useForm<{ notes: string }>({
     defaultValues: {
-      address_id: null,
-      area: '',
-      street: '',
-      city: '',
-      label: 'المنزل',
-      delivery_slot: 'instant',
-      scheduled_at: '',
-      payment_method: 'cod',
       notes: '',
     },
   });
 
-  const selectedAddressId = useWatch({ control, name: 'address_id' });
-  const deliverySlot = useWatch({ control, name: 'delivery_slot' });
-
-  const showInlineAddress = primaryAddress === null;
-
-  useEffect(() => {
-    if (primaryAddress && selectedAddressId !== primaryAddress.id) {
-      setValue('address_id', primaryAddress.id);
-    } else if (!primaryAddress && selectedAddressId !== null) {
-      setValue('address_id', null);
-    }
-  }, [primaryAddress, selectedAddressId, setValue]);
-
   const checkoutMutation = useMutation({
-    mutationFn: async (values: CheckoutValues) => {
+    mutationFn: async (values: { notes: string }) => {
       return checkoutOrder({
-        address_id: values.address_id ?? undefined,
-        shipping_address: values.address_id
-          ? undefined
-          : {
-              label: values.label?.trim() || 'عنوان التوصيل',
-              city: values.city?.trim() || undefined,
-              area: values.area?.trim() ?? '',
-              street: values.street?.trim() ?? '',
-            },
-        delivery_slot: values.delivery_slot,
-        scheduled_at:
-          values.delivery_slot === 'scheduled' ? values.scheduled_at?.trim() : null,
+        address_id: primaryAddress?.id ?? undefined,
+        delivery_slot: 'instant',
         payment_method: 'cod',
         notes: values.notes?.trim() || undefined,
       });
@@ -251,148 +210,7 @@ export default function CartCheckoutScreen() {
               </View>
             ) : (
               <View className="gap-4 rounded-xl border border-outline-subtle bg-surface-card p-4">
-                {/* Single Address Display */}
-                <View className="gap-2.5 border-b border-outline-subtle pb-4">
-                  <View className="flex-row items-center justify-between">
-                    <Link href="/addresses" asChild>
-                      <Pressable accessibilityRole="button" className="min-h-[44px] justify-center">
-                        <Text className="font-label text-xs text-primary">تعديل العنوان</Text>
-                      </Pressable>
-                    </Link>
-                    <View className="flex-row items-center gap-1.5">
-                      <Text className="font-headline text-sm text-on-surface">عنوان التوصيل</Text>
-                      <Home size={16} color={palette.primary} />
-                    </View>
-                  </View>
-
-                  {primaryAddress ? (
-                    <View className="min-h-[48px] rounded-md border-2 border-primary bg-mint-surface p-3">
-                      <Text className="font-title text-sm text-on-surface text-right">
-                        {primaryAddress.label}
-                      </Text>
-                      <Text className="font-body text-xs text-on-surface-muted text-right">
-                        {primaryAddress.area}، {primaryAddress.street}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {showInlineAddress ? (
-                    <View className="gap-3">
-                      <Controller
-                        control={control}
-                        name="area"
-                        render={({ field: { onChange, value } }) => (
-                          <AppInput
-                            label="المنطقة / الحي"
-                            placeholder="مثال: سموحة"
-                            value={value ?? ''}
-                            onChangeText={onChange}
-                            error={errors.area?.message}
-                          />
-                        )}
-                      />
-                      <Controller
-                        control={control}
-                        name="street"
-                        render={({ field: { onChange, value } }) => (
-                          <AppInput
-                            label="اسم الشارع"
-                            placeholder="مثال: 14 شارع فوزي معاذ"
-                            value={value ?? ''}
-                            onChangeText={onChange}
-                            error={errors.street?.message}
-                          />
-                        )}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-
-                {/* Delivery Slot */}
-                <View className="gap-2">
-                  <Text className="font-title text-sm text-on-surface text-right">وقت التوصيل</Text>
-                  <View className="flex-row gap-2">
-                    <Pressable
-                      onPress={() => setValue('delivery_slot', 'scheduled')}
-                      accessibilityRole="button"
-                      className={[
-                        'min-h-[46px] flex-1 flex-row items-center justify-center gap-1.5 rounded-md border px-3',
-                        deliverySlot === 'scheduled'
-                          ? 'border-2 border-primary bg-mint-surface'
-                          : 'border-outline-subtle bg-surface',
-                      ].join(' ')}
-                    >
-                      <Text
-                        className={[
-                          'font-label text-xs',
-                          deliverySlot === 'scheduled'
-                            ? 'text-on-mint-surface'
-                            : 'text-on-surface-muted',
-                        ].join(' ')}
-                      >
-                        توصيل مجدول
-                      </Text>
-                      <Clock
-                        size={16}
-                        color={
-                          deliverySlot === 'scheduled' ? palette.primary : palette.onSurfaceMuted
-                        }
-                      />
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => setValue('delivery_slot', 'instant')}
-                      accessibilityRole="button"
-                      className={[
-                        'min-h-[46px] flex-1 flex-row items-center justify-center gap-1.5 rounded-md border px-3',
-                        deliverySlot === 'instant'
-                          ? 'border-2 border-primary bg-mint-surface'
-                          : 'border-outline-subtle bg-surface',
-                      ].join(' ')}
-                    >
-                      <Text
-                        className={[
-                          'font-label text-xs',
-                          deliverySlot === 'instant'
-                            ? 'text-on-mint-surface'
-                            : 'text-on-surface-muted',
-                        ].join(' ')}
-                      >
-                        توصيل فوري
-                      </Text>
-                      <Zap
-                        size={16}
-                        color={
-                          deliverySlot === 'instant' ? palette.primary : palette.onSurfaceMuted
-                        }
-                      />
-                    </Pressable>
-                  </View>
-
-                  {deliverySlot === 'scheduled' ? (
-                    <Controller
-                      control={control}
-                      name="scheduled_at"
-                      render={({ field: { onChange, value } }) => (
-                        <AppInput
-                          label="موعد التوصيل المطلوب"
-                          placeholder="مثال: غداً 5:00 مساءً"
-                          value={value ?? ''}
-                          onChangeText={onChange}
-                          error={errors.scheduled_at?.message}
-                        />
-                      )}
-                    />
-                  ) : null}
-                </View>
-
-                {/* Payment Method: Cash on Delivery only */}
-                <View className="flex-row items-center justify-between rounded-md border border-primary bg-mint-surface px-3 py-2.5">
-                  <Text className="font-label text-xs text-on-mint-surface">الدفع عند الاستلام</Text>
-                  <Text className="font-title text-xs text-on-surface">طريقة الدفع</Text>
-                </View>
-
-                {/* Optional Notes */}
+                {/* Notes for Courier Only */}
                 <Controller
                   control={control}
                   name="notes"

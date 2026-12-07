@@ -60,7 +60,7 @@ export default function MerchantCustomersScreen() {
   const renderCustomer = ({ item }: { item: CustomerListItem }) => (
     <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-2.5">
       <Pressable
-        onPress={() => router.push(`/(merchant)/customer/${item.id}`)}
+        onPress={() => router.push(`/merchant/customer/${item.id}`)}
         className="flex-row items-center justify-between gap-2"
       >
         <AppBadge
@@ -93,7 +93,7 @@ export default function MerchantCustomersScreen() {
             label="بروفايل العميل"
             size="sm"
             variant="secondary"
-            onPress={() => router.push(`/(merchant)/customer/${item.id}`)}
+            onPress={() => router.push(`/merchant/customer/${item.id}`)}
           />
         </View>
         <Text className="font-body text-xs text-on-surface-subtle">
@@ -109,7 +109,7 @@ export default function MerchantCustomersScreen() {
         title="عملاء المتجر"
         subtitle="إدارة حسابات العملاء المسجلين"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+          router.canGoBack() ? router.back() : router.replace('/merchant/more')
         }
       />
 

@@ -133,7 +133,7 @@ export default function MerchantActiveCartsScreen() {
                 size="sm"
                 variant="outline"
                 icon={<User size={14} color={palette.primary} />}
-                onPress={() => router.push(`/(merchant)/customer/${customer.id}`)}
+                onPress={() => router.push(`/merchant/customer/${customer.id}`)}
                 fullWidth
               />
             ) : null}
@@ -149,7 +149,7 @@ export default function MerchantActiveCartsScreen() {
         title="السلال النشطة"
         subtitle="اضغط على أي سلة لعرض منتجاتها والتواصل مع العميل"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+          router.canGoBack() ? router.back() : router.replace('/merchant/more')
         }
       />
       {cartsQuery.isLoading ? (

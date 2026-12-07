@@ -71,13 +71,13 @@ export default function AdminOverviewScreen() {
             {/* Quick Links */}
             <View className="flex-row gap-2.5">
               <Pressable
-                onPress={() => router.push('/(admin)/audit-logs')}
+                onPress={() => router.push('/admin/audit-logs')}
                 className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center justify-center"
               >
                 <Text className="font-title text-xs text-primary">سجل التدقيق</Text>
               </Pressable>
               <Pressable
-                onPress={() => router.push('/(admin)/active-carts')}
+                onPress={() => router.push('/admin/active-carts')}
                 className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center justify-center"
               >
                 <Text className="font-title text-xs text-primary">السلال النشطة</Text>
@@ -88,7 +88,7 @@ export default function AdminOverviewScreen() {
             <View className="rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
               <View className="flex-row items-center justify-between">
                 <Pressable
-                  onPress={() => router.navigate('/(admin)/(tabs)/tenants')}
+                  onPress={() => router.navigate('/admin/tenants')}
                   className="flex-row items-center gap-1"
                 >
                   <ArrowLeft size={14} color={palette.primary} />
@@ -107,7 +107,7 @@ export default function AdminOverviewScreen() {
                   return (
                     <Pressable
                       key={tenant.id}
-                      onPress={() => router.push(`/(admin)/tenant/${tenant.id}`)}
+                      onPress={() => router.push(`/admin/tenant/${tenant.id}`)}
                       className="flex-row items-center justify-between gap-3 border-t border-outline-subtle pt-3"
                     >
                       <View className="items-start gap-1">

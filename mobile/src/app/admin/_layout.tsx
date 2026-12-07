@@ -13,7 +13,7 @@ export default function AdminRootLayout() {
     if (user.role === 'customer') {
       return <Redirect href="/(tabs)" />;
     }
-    return <Redirect href="/(merchant)/(tabs)" />;
+    return <Redirect href="/merchant" />;
   }
 
   return <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />;

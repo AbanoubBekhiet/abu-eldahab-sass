@@ -113,7 +113,7 @@ export default function MerchantStaffScreen() {
         title="فريق العمل (السب أدمن)"
         subtitle="إدارة حسابات الموظفين المصرح لهم"
         onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
+          router.canGoBack() ? router.back() : router.replace('/merchant/more')
         }
       />
 
