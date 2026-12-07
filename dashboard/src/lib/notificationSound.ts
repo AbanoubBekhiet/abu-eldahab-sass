@@ -34,6 +34,23 @@ export function installNotificationSoundUnlock(): void {
 }
 
 export function playNotificationChime(): void {
+  if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
+    try {
+      const audio = new window.Audio('/notification-sound.mp3');
+      audio.volume = 0.9;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => playSynthFallback());
+      }
+      return;
+    } catch {
+      // Fall back to synthesized Web Audio chime
+    }
+  }
+  playSynthFallback();
+}
+
+function playSynthFallback(): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 

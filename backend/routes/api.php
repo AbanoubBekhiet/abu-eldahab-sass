@@ -32,6 +32,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
     // Dashboard & Super Admin Auth (no public merchant registration)
     Route::prefix('auth')->group(function (): void {
         Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
+        Route::post('unified-login', [AuthController::class, 'unifiedLogin'])->middleware('throttle:auth');
         Route::post('customer-login', [StorefrontAuthController::class, 'loginDirect'])->middleware(['throttle:auth', 'maintenance']);
 
         Route::middleware('auth:sanctum')->group(function (): void {

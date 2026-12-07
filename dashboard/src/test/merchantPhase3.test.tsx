@@ -232,7 +232,10 @@ describe('Phase 3 Merchant Portal Flows', () => {
                 slug: 'tomatoes',
                 description: null,
                 price: 25,
-                compare_at_price: 30,
+                offer_price: 20,
+                offer_ends_at: '2026-12-30T20:00:00Z',
+                has_active_offer: true,
+                effective_price: 20,
                 stock_quantity: 4,
                 low_stock_threshold: 5,
                 unit_label: 'كجم',
@@ -262,6 +265,13 @@ describe('Phase 3 Merchant Portal Flows', () => {
     expect(await screen.findByText('طماطم بلدي')).toBeInTheDocument();
     expect(screen.getByText('إجمالي الأصناف')).toBeInTheDocument();
     expect(screen.queryByText('SKU')).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'إضافة منتج' }));
+    expect(screen.queryByLabelText('السعر قبل الخصم')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'تفعيل عرض مؤقت على المنتج' }));
+    expect(screen.getByLabelText('سعر العرض')).toBeInTheDocument();
+    expect(screen.getByLabelText('ينتهي العرض في')).toBeInTheDocument();
   });
 
   it('opens customer history drawer when clicking order history button', async () => {

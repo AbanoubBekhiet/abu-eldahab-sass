@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\TenantRentPayment;
 use App\Models\User;
+use App\Services\PushNotificationService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -333,4 +334,47 @@ it('notifies super admin, merchant admin, staff on new order and notifies custom
         ->assertJsonPath('data.0.data.status_label', 'جاري التجهيز');
 
     Http::assertSent(fn ($req) => str_contains($req->url(), 'exp.host'));
+});
+
+it('reassigns a shared device push token cleanly across users and deduplicates push dispatch', function (): void {
+    Http::fake([
+        'https://exp.host/*' => Http::response(['data' => ['status' => 'ok']], 200),
+    ]);
+
+    $tenant = Tenant::factory()->create([
+        'slug' => 'dedupe-store',
+        'status' => TenantStatus::Active,
+        'onboarded_at' => now(),
+    ]);
+
+    $merchant = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'dedupe-merchant@saas.test']);
+    $merchant->assignRole(UserRole::MerchantAdmin->value);
+    $customer = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'dedupe-customer@saas.test']);
+    $customer->assignRole(UserRole::Customer->value);
+
+    $sharedToken = 'ExponentPushToken[shared-android-device]';
+
+    Sanctum::actingAs($merchant);
+    $this->postJson('/api/v1/auth/push-tokens', [
+        'token' => $sharedToken,
+        'platform' => 'android',
+    ])->assertOk();
+
+    auth()->forgetGuards();
+    Sanctum::actingAs($customer);
+    $this->postJson('/api/v1/auth/push-tokens', [
+        'token' => $sharedToken,
+        'platform' => 'android',
+    ])->assertOk();
+
+    expect(DevicePushToken::query()->where('expo_push_token', $sharedToken)->count())->toBe(1)
+        ->and(DevicePushToken::query()->where('expo_push_token', $sharedToken)->value('user_id'))->toBe($customer->id);
+
+    app(PushNotificationService::class)->sendToUsers(
+        [$merchant->id, $customer->id],
+        'اختبار إشعار واحد',
+        'تفاصيل الإشعار',
+    );
+
+    Http::assertSentCount(1);
 });

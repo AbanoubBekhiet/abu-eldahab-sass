@@ -159,18 +159,36 @@ export function MerchantProductsPage() {
     {
       accessorKey: 'price',
       header: 'السعر',
-      cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span className="font-headline text-title-sm text-primary tabular-nums">
-            {formatCurrency(row.original.price, currency)}
-          </span>
-          {row.original.compare_at_price ? (
-            <span className="font-body text-body-sm text-on-surface-subtle line-through tabular-nums">
-              {formatCurrency(row.original.compare_at_price, currency)}
-            </span>
-          ) : null}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const item = row.original;
+        const isOfferActive =
+          item.offer_price !== null &&
+          item.offer_ends_at !== null &&
+          new Date(item.offer_ends_at).getTime() > Date.now() &&
+          item.offer_price < item.price;
+
+        return (
+          <div className="flex flex-col gap-0.5">
+            {isOfferActive && item.offer_price !== null ? (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-headline text-title-sm text-primary tabular-nums">
+                    {formatCurrency(item.offer_price, currency)}
+                  </span>
+                  <Badge variant="warning">عرض</Badge>
+                </div>
+                <span className="font-body text-body-sm text-on-surface-subtle line-through tabular-nums">
+                  {formatCurrency(item.price, currency)}
+                </span>
+              </>
+            ) : (
+              <span className="font-headline text-title-sm text-primary tabular-nums">
+                {formatCurrency(item.price, currency)}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       accessorKey: 'stock_quantity',

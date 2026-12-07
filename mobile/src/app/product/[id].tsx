@@ -13,7 +13,8 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { useCartActions } from '@/hooks/useCartActions';
 import { useFavoriteToggle } from '@/hooks/useFavoriteToggle';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatDateTime } from '@/lib/format';
+import { resolveProductDisplayPricing } from '@/lib/productOffer';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
@@ -52,12 +53,9 @@ export default function ProductDetailScreen() {
     );
   }, [activeVariants, selectedVariantId]);
 
-  const activePrice = selectedVariant
-    ? Number(selectedVariant.price)
-    : Number(product?.price ?? 0);
-  const compareAtPrice = selectedVariant
-    ? selectedVariant.compare_at_price
-    : product?.compare_at_price ?? null;
+  const { activePrice, regularPrice, hasActiveOffer } = product
+    ? resolveProductDisplayPricing(product, selectedVariant)
+    : { activePrice: 0, regularPrice: null, hasActiveOffer: false };
   const activeStock = selectedVariant
     ? selectedVariant.stock_quantity
     : product?.stock_quantity ?? 0;
@@ -166,15 +164,20 @@ export default function ProductDetailScreen() {
               </Text>
 
               <View className="flex-row items-baseline justify-end gap-2 pt-1">
-                {compareAtPrice && compareAtPrice > activePrice ? (
+                {hasActiveOffer && regularPrice !== null ? (
                   <Text className="font-body text-sm text-on-surface-subtle line-through">
-                    {formatCurrency(compareAtPrice, currency)}
+                    {formatCurrency(regularPrice, currency)}
                   </Text>
                 ) : null}
                 <Text className="font-headline text-xl text-primary">
                   {formatCurrency(activePrice, currency)}
                 </Text>
               </View>
+              {hasActiveOffer && product.offer_ends_at ? (
+                <Text className="font-body text-xs text-error text-right">
+                  عرض لفترة محدودة — ينتهي في {formatDateTime(product.offer_ends_at)}
+                </Text>
+              ) : null}
             </View>
 
             {/* Variants Grid */}

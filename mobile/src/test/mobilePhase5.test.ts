@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { extractErrorMessage } from '@/lib/api';
+import { resolvePostLoginRoute } from '@/lib/authRedirect';
 import {
   buildGoogleMapsUrl,
   buildTelUrl,
   buildWhatsAppUrl,
 } from '@/lib/contactActions';
 import { formatCurrency, formatNumber } from '@/lib/format';
+import {
+  isProductOfferActive,
+  parseOfferDateInputToIso,
+  resolveProductDisplayPricing,
+} from '@/lib/productOffer';
 import {
   addressSchema,
   checkoutSchema,
@@ -321,5 +327,69 @@ describe('Storefront Arabic Zod schemas', () => {
       active: false,
       message: null,
     });
+  });
+
+  it('resolves post-login destination route cleanly for every role', () => {
+    expect(
+      resolvePostLoginRoute({ role: 'super_admin', impersonating: false, tenant: null }),
+    ).toBe('/admin');
+    expect(
+      resolvePostLoginRoute({
+        role: 'merchant_admin',
+        impersonating: false,
+        tenant: { onboarded_at: null } as never,
+      }),
+    ).toBe('/merchant/onboarding');
+    expect(
+      resolvePostLoginRoute({
+        role: 'merchant_admin',
+        impersonating: false,
+        tenant: { onboarded_at: '2026-12-07T00:00:00Z' } as never,
+      }),
+    ).toBe('/merchant');
+    expect(
+      resolvePostLoginRoute({
+        role: 'staff',
+        impersonating: false,
+        tenant: { onboarded_at: '2026-12-07T00:00:00Z' } as never,
+      }),
+    ).toBe('/merchant');
+    expect(
+      resolvePostLoginRoute({
+        role: 'customer',
+        impersonating: false,
+        tenant: { onboarded_at: '2026-12-07T00:00:00Z' } as never,
+      }),
+    ).toBe('/(tabs)');
+  });
+
+  it('computes active timed product offers and expires cleanly past offer_ends_at', () => {
+    const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const pastIso = new Date(Date.now() - 60 * 1000).toISOString();
+
+    expect(
+      isProductOfferActive({ price: 100, offer_price: 75, offer_ends_at: futureIso }),
+    ).toBe(true);
+    expect(
+      isProductOfferActive({ price: 100, offer_price: 75, offer_ends_at: pastIso }),
+    ).toBe(false);
+
+    expect(
+      resolveProductDisplayPricing({ price: 100, offer_price: 75, offer_ends_at: futureIso }),
+    ).toEqual({
+      activePrice: 75,
+      regularPrice: 100,
+      hasActiveOffer: true,
+    });
+
+    expect(
+      resolveProductDisplayPricing({ price: 100, offer_price: 75, offer_ends_at: pastIso }),
+    ).toEqual({
+      activePrice: 100,
+      regularPrice: null,
+      hasActiveOffer: false,
+    });
+
+    expect(parseOfferDateInputToIso('2026-12-10 23:59')).not.toBeNull();
   });
 });

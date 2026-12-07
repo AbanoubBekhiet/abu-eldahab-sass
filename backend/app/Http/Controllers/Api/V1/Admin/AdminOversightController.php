@@ -101,7 +101,7 @@ class AdminOversightController extends Controller
             $tenantId = $request->integer('tenant_id');
 
             $carts = Cart::withoutGlobalScope(TenantScope::class)
-                ->with(['tenant', 'user', 'items.product.media', 'items.variant'])
+                ->with(['tenant.media', 'user', 'items.product.media', 'items.variant'])
                 ->where('status', 'active')
                 ->where('items_count', '>', 0)
                 ->when($tenantId > 0, fn ($q) => $q->where('tenant_id', $tenantId))

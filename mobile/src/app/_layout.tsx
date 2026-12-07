@@ -10,7 +10,7 @@ import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { I18nManager, Platform } from 'react-native';
+import { I18nManager, LogBox, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -21,10 +21,13 @@ import { useSessionSync } from '@/hooks/useSessionSync';
 import { mmkvPersister, queryClient } from '@/lib/queryClient';
 import { useSessionStore } from '@/stores/sessionStore';
 import { BrandThemeProvider } from '@/theme/BrandThemeProvider';
+import { ensureAndroidNotificationChannelAsync } from '@/lib/notifications';
 
 void SplashScreen.preventAutoHideAsync();
+void ensureAndroidNotificationChannelAsync();
 
 if (Platform.OS !== 'web') {
+  LogBox.ignoreAllLogs(true);
   if (!I18nManager.isRTL) {
     I18nManager.allowRTL(true);
     I18nManager.forceRTL(true);
@@ -94,7 +97,12 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <PersistQueryClientProvider
           client={queryClient}
-          persistOptions={{ persister: mmkvPersister }}
+          persistOptions={{
+            persister: mmkvPersister,
+            dehydrateOptions: {
+              shouldDehydrateQuery: (query) => query.queryKey[0] !== 'live-notifications',
+            },
+          }}
         >
           <BrandThemeProvider>
             <AppErrorBoundary>

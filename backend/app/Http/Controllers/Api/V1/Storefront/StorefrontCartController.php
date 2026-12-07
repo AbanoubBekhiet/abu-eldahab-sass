@@ -27,6 +27,7 @@ class StorefrontCartController extends Controller
         /** @var User $user */
         $user = $request->user();
         $cart = $this->getOrCreateActiveCart($user);
+        $cart = $this->syncLiveOfferPrices($cart);
 
         return response()->json([
             'data' => new CartResource($cart->load(['items.product.media', 'items.variant'])),
@@ -257,15 +258,34 @@ class StorefrontCartController extends Controller
                 ->firstOrFail();
 
             return [
-                'unitPrice' => (float) $variant->price,
+                'unitPrice' => $product->effectivePrice($variant),
                 'availableStock' => $variant->stock_quantity,
             ];
         }
 
         return [
-            'unitPrice' => (float) $product->price,
+            'unitPrice' => $product->effectivePrice(),
             'availableStock' => $product->stock_quantity,
         ];
+    }
+
+    private function syncLiveOfferPrices(Cart $cart): Cart
+    {
+        $cart->load(['items.product', 'items.variant']);
+        $dirty = false;
+
+        foreach ($cart->items as $item) {
+            if ($item->product === null) {
+                continue;
+            }
+            $livePrice = $item->product->effectivePrice($item->variant);
+            if (abs((float) $item->unit_price_snapshot - $livePrice) >= 0.001) {
+                $item->update(['unit_price_snapshot' => $livePrice]);
+                $dirty = true;
+            }
+        }
+
+        return $dirty ? $this->recalculateCart($cart) : $cart;
     }
 
     private function recalculateCart(Cart $cart): Cart

@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { resolvePostLoginRoute } from '@/lib/authRedirect';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
@@ -30,16 +31,5 @@ export default function IndexGate() {
     return <Redirect href="/(auth)/login" />;
   }
 
-  if (user.role === 'super_admin' && !user.impersonating) {
-    return <Redirect href="/admin" />;
-  }
-
-  if (user.role === 'merchant_admin' || user.role === 'staff' || user.impersonating) {
-    if (user.tenant && !user.tenant.onboarded_at) {
-      return <Redirect href="/merchant/onboarding" />;
-    }
-    return <Redirect href="/merchant" />;
-  }
-
-  return <Redirect href="/(tabs)" />;
+  return <Redirect href={resolvePostLoginRoute(user)} />;
 }

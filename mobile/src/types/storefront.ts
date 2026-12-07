@@ -94,7 +94,6 @@ export interface ProductVariantItem {
   id: number;
   label: string;
   price: number;
-  compare_at_price: number | null;
   stock_quantity: number;
   is_default: boolean;
   sort_order: number;
@@ -109,7 +108,10 @@ export interface ProductItem {
   slug: string;
   description: string | null;
   price: number;
-  compare_at_price: number | null;
+  offer_price: number | null;
+  offer_ends_at: string | null;
+  has_active_offer?: boolean;
+  effective_price?: number;
   stock_quantity: number;
   low_stock_threshold: number;
   unit_label: string;
@@ -293,6 +295,7 @@ export interface ActiveCart {
   id: number;
   tenant_id: number;
   tenant_name?: string | null;
+  tenant_logo_url?: string | null;
   status: string;
   items_count: number;
   subtotal: number;

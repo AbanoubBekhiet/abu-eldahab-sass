@@ -13,6 +13,7 @@ import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { ConfirmDialog, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
+import { unregisterDevicePushTokensAsync } from '@/lib/notifications';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -108,6 +109,7 @@ export default function AdminSettingsScreen() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
+      await unregisterDevicePushTokensAsync();
       await logoutManagementApi();
     } catch {
       // ignore offline logout

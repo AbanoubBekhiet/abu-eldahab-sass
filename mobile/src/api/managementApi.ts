@@ -60,6 +60,22 @@ export async function loginManagementApi(payload: {
   return res.data;
 }
 
+export async function unifiedLoginApi(payload: {
+  identifier: string;
+  password: string;
+  device_name: string;
+}): Promise<{ user: AuthUser; token: string }> {
+  const res = await apiRequest<ApiResponse<{ user: AuthUser; token: string }>>(
+    '/auth/unified-login',
+    {
+      method: 'POST',
+      body: payload,
+      skipAuth: true,
+    },
+  );
+  return res.data;
+}
+
 export async function fetchAuthMeApi(): Promise<AuthUser> {
   const res = await apiRequest<ApiResponse<AuthUser>>('/auth/me');
   return res.data;
@@ -88,6 +104,13 @@ export async function registerManagementPushTokenApi(payload: {
   await apiRequest<void>('/auth/push-tokens', {
     method: 'POST',
     body: payload,
+  });
+}
+
+export async function unregisterManagementPushTokenApi(token: string): Promise<void> {
+  await apiRequest<void>('/auth/push-tokens', {
+    method: 'DELETE',
+    body: { token },
   });
 }
 
@@ -433,7 +456,8 @@ export async function createMerchantProductApi(payload: {
   name: string;
   description?: string | null;
   price: number;
-  compare_at_price?: number | null;
+  offer_price?: number | null;
+  offer_ends_at?: string | null;
   stock_quantity: number;
   low_stock_threshold: number;
   unit_label: string;
@@ -454,7 +478,8 @@ export async function updateMerchantProductApi(
     name: string;
     description?: string | null;
     price: number;
-    compare_at_price?: number | null;
+    offer_price?: number | null;
+    offer_ends_at?: string | null;
     stock_quantity: number;
     low_stock_threshold: number;
     unit_label: string;

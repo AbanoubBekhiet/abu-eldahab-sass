@@ -23,6 +23,14 @@ interface ProductFormDrawerProps {
   categories: CategoryItem[];
 }
 
+function toDateTimeLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function ProductFormDrawer({
   open,
   onOpenChange,
@@ -58,7 +66,9 @@ export function ProductFormDrawer({
       name: '',
       description: '',
       price: 0,
-      compare_at_price: null,
+      has_offer: false,
+      offer_price: null,
+      offer_ends_at: null,
       stock_quantity: 0,
       low_stock_threshold: 5,
       unit_label: 'قطعة',
@@ -76,12 +86,15 @@ export function ProductFormDrawer({
   useEffect(() => {
     if (!open) return;
     if (product) {
+      const hasOffer = Boolean(product.offer_price !== null && product.offer_ends_at);
       reset({
         category_id: product.category_id,
         name: product.name,
         description: product.description ?? '',
         price: product.price,
-        compare_at_price: product.compare_at_price,
+        has_offer: hasOffer,
+        offer_price: product.offer_price,
+        offer_ends_at: toDateTimeLocalInput(product.offer_ends_at),
         stock_quantity: product.stock_quantity,
         low_stock_threshold: product.low_stock_threshold,
         unit_label: product.unit_label || 'قطعة',
@@ -91,7 +104,6 @@ export function ProductFormDrawer({
           id: v.id,
           label: v.label,
           price: v.price,
-          compare_at_price: v.compare_at_price,
           stock_quantity: v.stock_quantity,
           is_default: v.is_default,
           is_active: v.is_active,
@@ -103,7 +115,9 @@ export function ProductFormDrawer({
         name: '',
         description: '',
         price: 0,
-        compare_at_price: null,
+        has_offer: false,
+        offer_price: null,
+        offer_ends_at: null,
         stock_quantity: 10,
         low_stock_threshold: 5,
         unit_label: 'قطعة',
@@ -177,6 +191,7 @@ export function ProductFormDrawer({
   const categoryIdValue = watch('category_id');
   const statusValue = watch('status');
   const isFeaturedValue = watch('is_featured');
+  const hasOfferValue = watch('has_offer');
 
   return (
     <Drawer
@@ -305,7 +320,7 @@ export function ProductFormDrawer({
           {...register('name')}
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
             label="السعر"
             type="number"
@@ -316,22 +331,55 @@ export function ProductFormDrawer({
             {...register('price', { valueAsNumber: true })}
           />
           <Input
-            label="السعر قبل الخصم"
-            type="number"
-            step="0.01"
-            min="0"
-            className="tabular-nums"
-            error={errors.compare_at_price?.message}
-            {...register('compare_at_price', {
-              setValueAs: (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
-            })}
-          />
-          <Input
             label="وحدة البيع"
             placeholder="كجم / عبوة / قطعة"
             error={errors.unit_label?.message}
             {...register('unit_label')}
           />
+        </div>
+
+        {/* Timed Product Offer */}
+        <div className="p-3.5 rounded-md bg-surface border border-outline-subtle flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <Switch
+              label="تفعيل عرض مؤقت على المنتج"
+              checked={hasOfferValue}
+              onCheckedChange={(checked) => {
+                setValue('has_offer', checked, { shouldDirty: true });
+                if (!checked) {
+                  setValue('offer_price', null, { shouldDirty: true });
+                  setValue('offer_ends_at', null, { shouldDirty: true });
+                }
+              }}
+            />
+            <span className="font-body text-body-sm text-on-surface-subtle">
+              عند التفعيل يُطبق سعر العرض تلقائياً ويُرسل إشعار لجميع عملاء المتجر، ويعود السعر الأساسي
+              تلقائياً عند انتهاء الموعد المحدد.
+            </span>
+          </div>
+
+          {hasOfferValue ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <Input
+                label="سعر العرض"
+                type="number"
+                step="0.01"
+                min="0"
+                className="tabular-nums"
+                error={errors.offer_price?.message}
+                {...register('offer_price', {
+                  setValueAs: (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+                })}
+              />
+              <Input
+                label="ينتهي العرض في"
+                type="datetime-local"
+                className="tabular-nums"
+                error={errors.offer_ends_at?.message}
+                {...register('offer_ends_at')}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -390,7 +438,6 @@ export function ProductFormDrawer({
                 append({
                   label: '',
                   price: watch('price') || 0,
-                  compare_at_price: null,
                   stock_quantity: watch('stock_quantity') || 10,
                   is_default: fields.length === 0,
                   is_active: true,

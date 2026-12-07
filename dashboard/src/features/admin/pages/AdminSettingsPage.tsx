@@ -68,21 +68,7 @@ export function AdminSettingsPage() {
   const maintenanceValue = watch('maintenance_mode');
 
   return (
-    <AppShell
-      title={t('admin.settings.pageTitle')}
-      subtitle={t('admin.settings.pageSubtitle')}
-      headerActions={
-        <Button
-          type="button"
-          isLoading={updateMutation.isPending}
-          disabled={!settings}
-          onClick={handleSubmit((values) => updateMutation.mutate(values))}
-        >
-          <Save className="w-4 h-4" aria-hidden="true" />
-          <span>{t('common.saveChanges')}</span>
-        </Button>
-      }
-    >
+    <AppShell title={t('admin.settings.pageTitle')} subtitle={t('admin.settings.pageSubtitle')}>
       {isLoading ? (
         <PageSkeleton />
       ) : isError || !settings ? (

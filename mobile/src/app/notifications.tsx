@@ -101,33 +101,48 @@ export default function NotificationsScreen() {
               description="عند صدور تحديث لطلباتك سيظهر هنا."
             />
           }
-          renderItem={({ item }) => (
-            <View
-              className={[
-                'gap-1 rounded-xl border p-4',
-                item.is_read
-                  ? 'border-outline-subtle bg-surface-card'
-                  : 'border-outline bg-ice-surface',
-              ].join(' ')}
-            >
-              <View className="flex-row items-start justify-end gap-2.5">
-                <View className="flex-1 gap-1">
-                  <View className="flex-row items-center justify-between gap-2">
-                    <Text className="font-body text-[11px] text-on-surface-subtle">
-                      {formatRelativeTime(item.created_at)}
-                    </Text>
-                    <Text className="flex-1 font-headline text-sm text-on-surface text-right">
-                      {item.title}
+          renderItem={({ item }) => {
+            const productId = Number(item.data?.product_id ?? 0);
+            const orderId = Number(item.data?.order_id ?? 0);
+            const canNavigate =
+              (item.type === 'product_offer' && productId > 0) || orderId > 0;
+
+            return (
+              <Pressable
+                disabled={!canNavigate}
+                onPress={() => {
+                  if (item.type === 'product_offer' && productId > 0) {
+                    router.push(`/product/${productId}`);
+                  } else if (orderId > 0) {
+                    router.push(`/order/${orderId}`);
+                  }
+                }}
+                className={[
+                  'gap-1 rounded-xl border p-4',
+                  item.is_read
+                    ? 'border-outline-subtle bg-surface-card'
+                    : 'border-outline bg-ice-surface',
+                ].join(' ')}
+              >
+                <View className="flex-row items-start justify-end gap-2.5">
+                  <View className="flex-1 gap-1">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <Text className="font-body text-[11px] text-on-surface-subtle">
+                        {formatRelativeTime(item.created_at)}
+                      </Text>
+                      <Text className="flex-1 font-headline text-sm text-on-surface text-right">
+                        {item.title}
+                      </Text>
+                    </View>
+                    <Text className="font-body text-sm leading-5 text-on-surface-muted text-right">
+                      {item.body}
                     </Text>
                   </View>
-                  <Text className="font-body text-sm leading-5 text-on-surface-muted text-right">
-                    {item.body}
-                  </Text>
+                  <AppLogo size={36} roundedClassName="rounded-lg" />
                 </View>
-                <AppLogo size={36} roundedClassName="rounded-lg" />
-              </View>
-            </View>
-          )}
+              </Pressable>
+            );
+          }}
         />
       )}
     </SafeAreaView>

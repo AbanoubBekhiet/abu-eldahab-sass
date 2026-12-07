@@ -231,3 +231,113 @@ it('exposes merchant today sales kpis and paginated customer orders with items',
         ->assertJsonCount(1, 'data.0.items')
         ->assertJsonPath('meta.total', 1);
 });
+
+it('persists dashboard cookie session with remember token and long session lifetime', function (): void {
+    $superAdmin = User::factory()->create([
+        'tenant_id' => null,
+        'email' => 'persistent-super@platform.test',
+        'password' => 'secret1234',
+        'remember_token' => null,
+    ]);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    $response = $this->withHeaders([
+        'Referer' => 'http://localhost:5173',
+    ])->postJson('/api/v1/auth/login', [
+        'email' => 'persistent-super@platform.test',
+        'password' => 'secret1234',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.user.email', 'persistent-super@platform.test');
+
+    expect($superAdmin->fresh()->remember_token)->not->toBeNull();
+    expect(config('session.lifetime'))->toBeGreaterThanOrEqual(525600);
+
+    $cookieNames = array_map(fn ($cookie) => $cookie->getName(), $response->headers->getCookies());
+    $hasRememberCookie = collect($cookieNames)->contains(fn (string $name): bool => str_starts_with($name, 'remember_web_'));
+    expect($hasRememberCookie)->toBeTrue();
+});
+
+it('authenticates customer, staff, merchant admin, and super admin through unified-login', function (): void {
+    $tenant = Tenant::factory()->create([
+        'slug' => 'unified-store',
+        'status' => TenantStatus::Active,
+        'onboarded_at' => now(),
+    ]);
+
+    $superAdmin = User::factory()->create([
+        'tenant_id' => null,
+        'email' => 'unified-super@platform.test',
+        'password' => 'secret1234',
+    ]);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    $merchant = User::factory()->create([
+        'tenant_id' => $tenant->id,
+        'email' => 'unified-merchant@store.test',
+        'password' => 'secret1234',
+    ]);
+    $merchant->assignRole(UserRole::MerchantAdmin->value);
+
+    $staff = User::factory()->create([
+        'tenant_id' => $tenant->id,
+        'email' => 'unified-staff@store.test',
+        'phone' => '+201055511122',
+        'password' => 'secret1234',
+    ]);
+    $staff->assignRole(UserRole::Staff->value);
+
+    $customer = User::factory()->create([
+        'tenant_id' => $tenant->id,
+        'phone' => '+201099988877',
+        'email' => null,
+        'password' => 'secret1234',
+    ]);
+    $customer->assignRole(UserRole::Customer->value);
+
+    // Super Admin via email
+    $this->postJson('/api/v1/auth/unified-login', [
+        'identifier' => 'unified-super@platform.test',
+        'password' => 'secret1234',
+        'device_name' => 'android-app',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.user.role', UserRole::SuperAdmin->value)
+        ->assertJsonStructure(['data' => ['user', 'token']]);
+
+    // Merchant Admin via email
+    $this->postJson('/api/v1/auth/unified-login', [
+        'identifier' => 'unified-merchant@store.test',
+        'password' => 'secret1234',
+        'device_name' => 'android-app',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.user.role', UserRole::MerchantAdmin->value)
+        ->assertJsonPath('data.user.tenant.slug', 'unified-store');
+
+    // Staff via phone
+    $this->postJson('/api/v1/auth/unified-login', [
+        'identifier' => '+201055511122',
+        'password' => 'secret1234',
+        'device_name' => 'android-app',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.user.role', UserRole::Staff->value)
+        ->assertJsonPath('data.user.tenant.slug', 'unified-store');
+
+    // Customer via phone
+    $this->postJson('/api/v1/auth/unified-login', [
+        'identifier' => '+201099988877',
+        'password' => 'secret1234',
+        'device_name' => 'android-app',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.user.role', UserRole::Customer->value)
+        ->assertJsonPath('data.user.tenant.slug', 'unified-store');
+
+    // Invalid password
+    $this->postJson('/api/v1/auth/unified-login', [
+        'identifier' => '+201099988877',
+        'password' => 'wrong-pass',
+    ])->assertUnauthorized();
+});

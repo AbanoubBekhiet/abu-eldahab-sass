@@ -28,6 +28,12 @@ import { AppInput } from '@/components/ui/AppInput';
 import { ConfirmDialog, EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatNumber } from '@/lib/format';
+import {
+  addHoursToOfferInput,
+  formatOfferDateInput,
+  isProductOfferActive,
+  parseOfferDateInputToIso,
+} from '@/lib/productOffer';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -50,7 +56,9 @@ export default function MerchantProductsScreen() {
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState<number>(0);
   const [price, setPrice] = useState('');
-  const [comparePrice, setComparePrice] = useState('');
+  const [hasOffer, setHasOffer] = useState(false);
+  const [offerPrice, setOfferPrice] = useState('');
+  const [offerEndsAt, setOfferEndsAt] = useState('');
   const [stockQty, setStockQty] = useState('10');
   const [lowThreshold, setLowThreshold] = useState('3');
   const [unitLabel, setUnitLabel] = useState('قطعة');
@@ -86,7 +94,9 @@ export default function MerchantProductsScreen() {
     setDescription('');
     setCategoryId(categories[0]?.id ?? 0);
     setPrice('');
-    setComparePrice('');
+    setHasOffer(false);
+    setOfferPrice('');
+    setOfferEndsAt('');
     setStockQty('10');
     setLowThreshold('3');
     setUnitLabel('قطعة');
@@ -101,7 +111,10 @@ export default function MerchantProductsScreen() {
     setDescription(item.description ?? '');
     setCategoryId(item.category_id);
     setPrice(String(item.price));
-    setComparePrice(item.compare_at_price !== null ? String(item.compare_at_price) : '');
+    const itemHasOffer = Boolean(item.offer_price !== null && item.offer_ends_at);
+    setHasOffer(itemHasOffer);
+    setOfferPrice(item.offer_price !== null ? String(item.offer_price) : '');
+    setOfferEndsAt(item.offer_ends_at ? formatOfferDateInput(item.offer_ends_at) : '');
     setStockQty(String(item.stock_quantity));
     setLowThreshold(String(item.low_stock_threshold));
     setUnitLabel(item.unit_label || 'قطعة');
@@ -112,12 +125,14 @@ export default function MerchantProductsScreen() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
+      const parsedEndsIso = hasOffer ? parseOfferDateInputToIso(offerEndsAt) : null;
       const payload = {
         category_id: categoryId || categories[0]?.id || 0,
         name: name.trim(),
         description: description.trim() || null,
         price: Number(price) || 0,
-        compare_at_price: comparePrice.trim() ? Number(comparePrice) : null,
+        offer_price: hasOffer && offerPrice.trim() ? Number(offerPrice) : null,
+        offer_ends_at: hasOffer ? parsedEndsIso : null,
         stock_quantity: Math.max(0, Math.round(Number(stockQty) || 0)),
         low_stock_threshold: Math.max(0, Math.round(Number(lowThreshold) || 0)),
         unit_label: unitLabel.trim() || 'قطعة',
@@ -152,51 +167,73 @@ export default function MerchantProductsScreen() {
       showToast('يرجى إدخال اسم المنتج والسعر واختيار القسم.', 'warning');
       return;
     }
+    if (hasOffer) {
+      const offerNum = Number(offerPrice);
+      const baseNum = Number(price);
+      if (!offerPrice.trim() || !Number.isFinite(offerNum) || offerNum < 0 || offerNum >= baseNum) {
+        showToast('أدخل سعر عرض صحيحاً أقل من السعر الأساسي للمنتج.', 'warning');
+        return;
+      }
+      if (!parseOfferDateInputToIso(offerEndsAt)) {
+        showToast('حدد وقت انتهاء العرض بصيغة صحيحة (YYYY-MM-DD HH:mm).', 'warning');
+        return;
+      }
+    }
     saveMutation.mutate();
   };
 
-  const renderProduct = ({ item }: { item: ProductItem }) => (
-    <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-3.5 flex-row items-center justify-between gap-3">
-      <View className="flex-row gap-1.5">
-        <Pressable
-          onPress={() => openEdit(item)}
-          className="h-10 w-10 items-center justify-center rounded-lg border border-outline-subtle bg-surface"
-          accessibilityLabel={`تعديل ${item.name}`}
-        >
-          <Pencil size={16} color={palette.primary} />
-        </Pressable>
-        <Pressable
-          onPress={() => setDeleteTarget(item)}
-          className="h-10 w-10 items-center justify-center rounded-lg border border-outline-subtle bg-surface"
-          accessibilityLabel={`حذف ${item.name}`}
-        >
-          <Trash2 size={16} color={palette.error} />
-        </Pressable>
-      </View>
+  const renderProduct = ({ item }: { item: ProductItem }) => {
+    const offerActive = isProductOfferActive(item);
 
-      <View className="flex-1 flex-row items-center justify-end gap-3">
-        <View className="flex-1 items-end gap-0.5">
-          <Text className="font-headline text-sm text-on-surface text-right" numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text className="font-body text-xs text-primary text-right">
-            {formatCurrency(item.price)} • المخزون {formatNumber(item.stock_quantity)}
-          </Text>
-          <AppBadge
-            label={item.status === 'active' ? 'متاح' : item.status === 'out_of_stock' ? 'نفذ' : 'مسودة'}
-            tone={item.status === 'active' ? 'success' : item.status === 'out_of_stock' ? 'danger' : 'neutral'}
-          />
+    return (
+      <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-3.5 flex-row items-center justify-between gap-3">
+        <View className="flex-row gap-1.5">
+          <Pressable
+            onPress={() => openEdit(item)}
+            className="h-10 w-10 items-center justify-center rounded-lg border border-outline-subtle bg-surface"
+            accessibilityLabel={`تعديل ${item.name}`}
+          >
+            <Pencil size={16} color={palette.primary} />
+          </Pressable>
+          <Pressable
+            onPress={() => setDeleteTarget(item)}
+            className="h-10 w-10 items-center justify-center rounded-lg border border-outline-subtle bg-surface"
+            accessibilityLabel={`حذف ${item.name}`}
+          >
+            <Trash2 size={16} color={palette.error} />
+          </Pressable>
         </View>
-        <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-outline-subtle bg-ice-surface">
-          <AppImage
-            uri={item.images[0]?.thumb_url ?? item.images[0]?.url}
-            fallbackToStoreLogo
-            fallback={<Package size={20} color={palette.primary} />}
-          />
+
+        <View className="flex-1 flex-row items-center justify-end gap-3">
+          <View className="flex-1 items-end gap-0.5">
+            <Text className="font-headline text-sm text-on-surface text-right" numberOfLines={1}>
+              {item.name}
+            </Text>
+            <Text className="font-body text-xs text-primary text-right">
+              {offerActive && item.offer_price !== null
+                ? `${formatCurrency(item.offer_price)} (بدلاً من ${formatCurrency(item.price)})`
+                : formatCurrency(item.price)}{' '}
+              • المخزون {formatNumber(item.stock_quantity)}
+            </Text>
+            <View className="flex-row items-center gap-1.5">
+              {offerActive ? <AppBadge label="عرض ساري" tone="warning" /> : null}
+              <AppBadge
+                label={item.status === 'active' ? 'متاح' : item.status === 'out_of_stock' ? 'نفذ' : 'مسودة'}
+                tone={item.status === 'active' ? 'success' : item.status === 'out_of_stock' ? 'danger' : 'neutral'}
+              />
+            </View>
+          </View>
+          <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-outline-subtle bg-ice-surface">
+            <AppImage
+              uri={item.images[0]?.thumb_url ?? item.images[0]?.url}
+              fallbackToStoreLogo
+              fallback={<Package size={20} color={palette.primary} />}
+            />
+          </View>
         </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['top']}>
@@ -324,23 +361,71 @@ export default function MerchantProductsScreen() {
                 </ScrollView>
               </View>
 
-              <View className="flex-row gap-2.5">
-                <View className="flex-1">
-                  <AppInput
-                    label="السعر قبل الخصم"
-                    keyboardType="numeric"
-                    value={comparePrice}
-                    onChangeText={setComparePrice}
+              <AppInput
+                label="السعر *"
+                keyboardType="numeric"
+                value={price}
+                onChangeText={setPrice}
+              />
+
+              <View className="gap-2.5 rounded-lg border border-outline-subtle bg-surface p-3">
+                <View className="flex-row items-center justify-between">
+                  <Switch
+                    value={hasOffer}
+                    onValueChange={(next) => {
+                      setHasOffer(next);
+                      if (next && !offerEndsAt.trim()) {
+                        setOfferEndsAt(addHoursToOfferInput(24));
+                      }
+                      if (!next) {
+                        setOfferPrice('');
+                        setOfferEndsAt('');
+                      }
+                    }}
                   />
+                  <Text className="font-title text-sm text-on-surface">تفعيل عرض مؤقت على المنتج</Text>
                 </View>
-                <View className="flex-1">
-                  <AppInput
-                    label="السعر *"
-                    keyboardType="numeric"
-                    value={price}
-                    onChangeText={setPrice}
-                  />
-                </View>
+                <Text className="font-body text-[11px] leading-4 text-on-surface-subtle text-right">
+                  عند التفعيل يُطبق سعر العرض ويصل إشعار فوري لجميع عملاء المتجر حتى انتهاء الموعد.
+                </Text>
+
+                {hasOffer ? (
+                  <View className="gap-2.5 pt-1">
+                    <AppInput
+                      label="سعر العرض *"
+                      keyboardType="numeric"
+                      value={offerPrice}
+                      onChangeText={setOfferPrice}
+                    />
+                    <AppInput
+                      label="ينتهي العرض في (YYYY-MM-DD HH:mm) *"
+                      placeholder="2026-12-10 23:59"
+                      value={offerEndsAt}
+                      onChangeText={setOfferEndsAt}
+                    />
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View className="flex-row gap-1.5">
+                        {[
+                          { label: '+1 ساعة', hours: 1 },
+                          { label: '+6 ساعات', hours: 6 },
+                          { label: '+24 ساعة', hours: 24 },
+                          { label: '+3 أيام', hours: 72 },
+                          { label: '+7 أيام', hours: 168 },
+                        ].map((preset) => (
+                          <Pressable
+                            key={preset.hours}
+                            onPress={() => setOfferEndsAt(addHoursToOfferInput(preset.hours))}
+                            className="rounded-full border border-outline bg-ice-surface px-3 py-1.5"
+                          >
+                            <Text className="font-label text-[11px] text-primary">
+                              {preset.label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </ScrollView>
+                  </View>
+                ) : null}
               </View>
 
               <View className="flex-row gap-2.5">

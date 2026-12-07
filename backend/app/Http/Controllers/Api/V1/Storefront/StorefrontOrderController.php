@@ -87,8 +87,7 @@ class StorefrontOrderController extends Controller
                     continue;
                 }
 
-                $unitPrice = (float) $product->price;
-                $stock = $product->stock_quantity;
+                $variant = null;
                 $variantId = null;
 
                 if ($orderItem->product_variant_id !== null) {
@@ -99,10 +98,11 @@ class StorefrontOrderController extends Controller
                         ->first();
                     if ($variant !== null) {
                         $variantId = $variant->id;
-                        $unitPrice = (float) $variant->price;
-                        $stock = $variant->stock_quantity;
                     }
                 }
+
+                $unitPrice = $product->effectivePrice($variant);
+                $stock = $variant !== null ? $variant->stock_quantity : $product->stock_quantity;
 
                 if ($stock <= 0) {
                     continue;

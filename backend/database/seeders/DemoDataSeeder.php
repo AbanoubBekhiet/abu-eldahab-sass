@@ -203,7 +203,8 @@ class DemoDataSeeder extends Seeder
                 'name' => 'طماطم بلدي عضوية',
                 'description' => 'طماطم بلدي ناضجة تُقطف يومياً من مزارع عضوية معتمدة.',
                 'price' => 24,
-                'compare_at_price' => 30,
+                'offer_price' => 20,
+                'offer_ends_at' => now()->addDays(5),
                 'stock_quantity' => 140,
                 'low_stock_threshold' => 15,
                 'unit_label' => 'كجم',
@@ -218,7 +219,7 @@ class DemoDataSeeder extends Seeder
         );
         $tomato1Kg = ProductVariant::query()->firstOrCreate(
             ['product_id' => $tomato->id, 'label' => '1 كجم'],
-            ['price' => 24, 'compare_at_price' => 30, 'stock_quantity' => 140, 'is_default' => true, 'sort_order' => 1]
+            ['price' => 24, 'stock_quantity' => 140, 'is_default' => true, 'sort_order' => 1]
         );
 
         $milk = Product::query()->firstOrCreate(

@@ -99,6 +99,7 @@ export default function MerchantActiveCartsScreen() {
                     name={entry.name}
                     variantLabel={entry.variant_label}
                     imageUrl={entry.image_url}
+                    storeLogoUri={item.tenant_logo_url ?? null}
                     quantity={entry.quantity}
                     unitPrice={entry.unit_price}
                     lineTotal={entry.line_total}

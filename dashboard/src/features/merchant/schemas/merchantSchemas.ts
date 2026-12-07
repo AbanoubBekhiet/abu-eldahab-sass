@@ -75,25 +75,50 @@ export const productVariantSchema = z.object({
   id: z.number().int().positive().optional(),
   label: z.string().trim().min(1, 'اسم المتغير مطلوب').max(100),
   price: z.number().min(0, 'السعر يجب أن يكون 0 أو أكثر'),
-  compare_at_price: z.number().min(0, 'السعر قبل الخصم يجب أن يكون 0 أو أكثر').nullable(),
   stock_quantity: z.number().int().min(0, 'المخزون يجب أن يكون 0 أو أكثر'),
   is_default: z.boolean(),
   is_active: z.boolean(),
 });
 
-export const productSchema = z.object({
-  category_id: z.number().int().min(1, 'يرجى اختيار القسم'),
-  name: z.string().trim().min(2, 'اسم المنتج مطلوب').max(200),
-  description: z.string().trim().max(5000).optional().or(z.literal('')),
-  price: z.number().min(0, 'السعر يجب أن يكون 0 أو أكثر').max(9999999),
-  compare_at_price: z.number().min(0, 'السعر قبل الخصم غير صالح').max(9999999).nullable(),
-  stock_quantity: z.number().int().min(0, 'المخزون يجب أن يكون 0 أو أكثر').max(1000000),
-  low_stock_threshold: z.number().int().min(0).max(100000),
-  unit_label: z.string().trim().min(1, 'وحدة البيع مطلوبة').max(40),
-  status: z.enum(['draft', 'active', 'out_of_stock', 'archived']),
-  is_featured: z.boolean(),
-  variants: z.array(productVariantSchema),
-});
+export const productSchema = z
+  .object({
+    category_id: z.number().int().min(1, 'يرجى اختيار القسم'),
+    name: z.string().trim().min(2, 'اسم المنتج مطلوب').max(200),
+    description: z.string().trim().max(5000).optional().or(z.literal('')),
+    price: z.number().min(0, 'السعر يجب أن يكون 0 أو أكثر').max(9999999),
+    has_offer: z.boolean(),
+    offer_price: z.number().min(0, 'سعر العرض غير صالح').max(9999999).nullable(),
+    offer_ends_at: z.string().nullable(),
+    stock_quantity: z.number().int().min(0, 'المخزون يجب أن يكون 0 أو أكثر').max(1000000),
+    low_stock_threshold: z.number().int().min(0).max(100000),
+    unit_label: z.string().trim().min(1, 'وحدة البيع مطلوبة').max(40),
+    status: z.enum(['draft', 'active', 'out_of_stock', 'archived']),
+    is_featured: z.boolean(),
+    variants: z.array(productVariantSchema),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.has_offer) return;
+    if (data.offer_price === null || Number.isNaN(data.offer_price)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['offer_price'],
+        message: 'أدخل سعر العرض',
+      });
+    } else if (data.offer_price >= data.price) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['offer_price'],
+        message: 'سعر العرض يجب أن يكون أقل من السعر الأصلي',
+      });
+    }
+    if (!data.offer_ends_at || !data.offer_ends_at.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['offer_ends_at'],
+        message: 'حدد وقت انتهاء العرض',
+      });
+    }
+  });
 
 export type ProductFormValues = z.infer<typeof productSchema>;
 

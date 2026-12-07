@@ -20,6 +20,7 @@ class CartResource extends JsonResource
             'id' => $this->id,
             'tenant_id' => $this->tenant_id,
             'tenant_name' => $this->whenLoaded('tenant', fn (): ?string => $this->tenant?->app_name),
+            'tenant_logo_url' => $this->whenLoaded('tenant', fn (): ?string => MediaUrl::fromMedia($this->tenant?->getFirstMedia('logo'), $request, 'thumb')),
             'status' => $this->status->value,
             'items_count' => $this->items_count,
             'subtotal' => (float) $this->subtotal,

@@ -35,47 +35,66 @@ function isPlaceholderEnvUrl(url: string): boolean {
   );
 }
 
-function resolveDefaultBaseUrl(): string {
+function resolveCandidateBaseUrls(): string[] {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (fromEnv && !isPlaceholderEnvUrl(fromEnv)) {
-    return fromEnv.replace(/\/+$/, '');
+    return [fromEnv.replace(/\/+$/, '')];
   }
 
+  const candidates: string[] = [];
   const metroHost = extractMetroHost();
   if (metroHost) {
-    return `http://${metroHost}:8000/api/v1`;
+    candidates.push(`http://${metroHost}:8000/api/v1`);
   }
 
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
-    return `http://${window.location.hostname}:8000/api/v1`;
+    candidates.push(`http://${window.location.hostname}:8000/api/v1`);
+    return candidates;
   }
 
   if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:8000/api/v1';
+    // Prefer 127.0.0.1 first (instant fail in ~5ms if closed; works on USB via `adb reverse tcp:8000 tcp:8000`),
+    // then fall back to 10.0.2.2 for Android Emulator without manual config.
+    for (const url of ['http://127.0.0.1:8000/api/v1', 'http://10.0.2.2:8000/api/v1']) {
+      if (!candidates.includes(url)) candidates.push(url);
+    }
+    return candidates;
   }
-  return 'http://localhost:8000/api/v1';
+
+  if (!candidates.includes('http://localhost:8000/api/v1')) {
+    candidates.push('http://localhost:8000/api/v1');
+  }
+  return candidates;
 }
 
-export const API_BASE_URL = resolveDefaultBaseUrl();
+const CANDIDATE_BASE_URLS = resolveCandidateBaseUrls();
+let activeBaseUrl = CANDIDATE_BASE_URLS[0] ?? 'http://127.0.0.1:8000/api/v1';
 
-export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1$/, '');
+export const API_BASE_URL = activeBaseUrl;
+
+export const API_ORIGIN = activeBaseUrl.replace(/\/api\/v1$/, '');
+
+function getActiveOrigin(): string {
+  return activeBaseUrl.replace(/\/api\/v1$/, '');
+}
 
 export function resolveMediaUrl(url: string | null | undefined): string | null {
   if (!url || !url.trim()) return null;
   const trimmed = url.trim();
+  const origin = getActiveOrigin();
   if (trimmed.startsWith('/')) {
-    return `${API_ORIGIN}${encodeURI(trimmed)}`;
+    return `${origin}${encodeURI(trimmed)}`;
   }
 
   try {
     const parsed = new URL(trimmed);
-    const originParsed = new URL(API_ORIGIN);
+    const originParsed = new URL(origin);
     if (
       (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
       originParsed.hostname !== 'localhost' &&
       originParsed.hostname !== '127.0.0.1'
     ) {
-      return `${API_ORIGIN}${encodeURI(decodeURI(parsed.pathname))}${parsed.search}`;
+      return `${origin}${encodeURI(decodeURI(parsed.pathname))}${parsed.search}`;
     }
     return `${parsed.origin}${encodeURI(decodeURI(parsed.pathname))}${parsed.search}`;
   } catch {
@@ -163,14 +182,38 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers['Content-Type'] = 'application/json';
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
-      method,
-      headers,
-      body: isFormData ? (body as BodyInit) : body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
+  const orderedUrls = [
+    activeBaseUrl,
+    ...CANDIDATE_BASE_URLS.filter((candidate) => candidate !== activeBaseUrl),
+  ];
+
+  let response: Response | null = null;
+  for (const baseUrl of orderedUrls) {
+    const controller =
+      orderedUrls.length > 1 && typeof AbortController !== 'undefined'
+        ? new AbortController()
+        : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 6000) : null;
+
+    try {
+      response = await fetch(`${baseUrl}${normalizedPath}`, {
+        method,
+        headers,
+        body: isFormData ? (body as BodyInit) : body !== undefined ? JSON.stringify(body) : undefined,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      activeBaseUrl = baseUrl;
+      break;
+    } catch {
+      response = null;
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  if (!response) {
     throw new ApiError(
       0,
       'تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.',

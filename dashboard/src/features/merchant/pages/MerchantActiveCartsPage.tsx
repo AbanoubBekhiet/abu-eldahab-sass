@@ -163,6 +163,7 @@ export function MerchantActiveCartsPage() {
         cart={selectedCart}
         onClose={() => setSelectedCart(null)}
         currency={currency}
+        tenantLogoUrl={user?.tenant?.logo_thumb_url ?? user?.tenant?.logo_url ?? null}
       />
     </AppShell>
   );

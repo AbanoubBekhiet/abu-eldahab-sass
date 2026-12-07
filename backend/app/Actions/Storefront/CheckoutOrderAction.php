@@ -88,7 +88,7 @@ class CheckoutOrderAction
                     ]);
                 }
 
-                $unitPrice = (float) ($variant !== null ? $variant->price : $product->price);
+                $unitPrice = $product->effectivePrice($variant);
                 $lineTotal = round($unitPrice * $cartItem->quantity, 2);
                 $subtotal += $lineTotal;
 

@@ -9,12 +9,14 @@ cssInterop(ExpoImage, { className: 'style' });
 interface AppImageProps extends Omit<ImageProps, 'source'> {
   uri: string | null | undefined;
   fallbackToStoreLogo?: boolean;
+  storeLogoUri?: string | null;
   fallback?: ReactNode;
 }
 
 export function AppImage({
   uri,
   fallbackToStoreLogo = false,
+  storeLogoUri = null,
   fallback = null,
   style,
   contentFit = 'cover',
@@ -32,7 +34,7 @@ export function AppImage({
   );
 
   const primaryResolved = resolveMediaUrl(uri);
-  const storeLogoResolved = fallbackToStoreLogo ? resolveMediaUrl(tenantLogo) : null;
+  const storeLogoResolved = fallbackToStoreLogo ? resolveMediaUrl(storeLogoUri ?? tenantLogo) : null;
 
   const activeUri =
     primaryResolved && !failedUris.includes(primaryResolved)

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\UnifiedLoginRequest;
 use App\Http\Resources\AuthUserResource;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
@@ -37,27 +38,9 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid email or password.'], 401);
         }
 
-        if (! $user->isActive()) {
-            return response()->json(['message' => 'Your account is suspended.'], 403);
-        }
-
-        if (! $user->isSuperAdmin() && (bool) PlatformSetting::getValue('maintenance_mode', false)) {
-            return response()->json([
-                'message' => 'المنصة في وضع الصيانة حالياً، يرجى المحاولة لاحقاً.',
-                'code' => 'MAINTENANCE_MODE',
-            ], 503);
-        }
-
-        if ($user->tenant_id !== null) {
-            $tenant = Tenant::query()->find($user->tenant_id);
-            if ($tenant === null || $tenant->isSuspended()) {
-                return response()->json([
-                    'message' => 'هذه المنصة متوقفة حالياً. يرجى التواصل مع إدارة المنصة.',
-                    'code' => 'TENANT_SUSPENDED',
-                    'suspension_reason' => $tenant?->suspension_reason,
-                ], 403);
-            }
-            TenantContext::current()->setTenant($tenant);
+        $blockedResponse = $this->validateUserAccess($user);
+        if ($blockedResponse !== null) {
+            return $blockedResponse;
         }
 
         if ($request->filled('device_name')) {
@@ -71,7 +54,7 @@ class AuthController extends Controller
             ]);
         }
 
-        Auth::guard('web')->login($user);
+        Auth::guard('web')->login($user, remember: true);
         if ($request->hasSession()) {
             $request->session()->regenerate();
         }
@@ -81,6 +64,91 @@ class AuthController extends Controller
                 'user' => new AuthUserResource($user->load(['roles', 'permissions', 'tenant.media'])),
             ],
         ]);
+    }
+
+    public function unifiedLogin(UnifiedLoginRequest $request): JsonResponse
+    {
+        $credentials = $request->validated();
+        $identifier = trim((string) $credentials['identifier']);
+        $password = (string) $credentials['password'];
+        $tenantSlugHeader = trim((string) $request->header('X-Tenant-Slug', ''));
+
+        $candidates = User::query()
+            ->withoutGlobalScopes()
+            ->with(['roles', 'permissions', 'tenant.media'])
+            ->where(function ($q) use ($identifier): void {
+                $q->where('phone', $identifier)->orWhere('email', $identifier);
+            })
+            ->get();
+
+        if ($tenantSlugHeader !== '') {
+            $candidates = $candidates->sortByDesc(function (User $candidate) use ($tenantSlugHeader): int {
+                if ($candidate->tenant !== null && $candidate->tenant->slug === $tenantSlugHeader) {
+                    return 2;
+                }
+
+                return $candidate->tenant_id === null ? 1 : 0;
+            })->values();
+        }
+
+        $user = $candidates->first(fn (User $candidate): bool => Hash::check($password, $candidate->password));
+
+        if ($user === null) {
+            return response()->json(['message' => 'بيانات الدخول غير صحيحة.'], 401);
+        }
+
+        $blockedResponse = $this->validateUserAccess($user);
+        if ($blockedResponse !== null) {
+            return $blockedResponse;
+        }
+
+        $deviceName = (string) ($credentials['device_name'] ?? 'mobile-app');
+        $isCustomerOnly = $user->hasRole(UserRole::Customer->value)
+            && ! $user->hasAnyRole([
+                UserRole::SuperAdmin->value,
+                UserRole::MerchantAdmin->value,
+                UserRole::Staff->value,
+            ]);
+
+        $token = $isCustomerOnly
+            ? $user->createToken($deviceName, ['storefront'])->plainTextToken
+            : $user->createToken($deviceName)->plainTextToken;
+
+        return response()->json([
+            'data' => [
+                'user' => new AuthUserResource($user),
+                'token' => $token,
+            ],
+        ]);
+    }
+
+    private function validateUserAccess(User $user): ?JsonResponse
+    {
+        if (! $user->isActive()) {
+            return response()->json(['message' => 'تم إيقاف حسابك. يرجى التواصل مع الإدارة.'], 403);
+        }
+
+        if (! $user->isSuperAdmin() && (bool) PlatformSetting::getValue('maintenance_mode', false)) {
+            return response()->json([
+                'message' => 'المنصة في وضع الصيانة حالياً، يرجى المحاولة لاحقاً.',
+                'code' => 'MAINTENANCE_MODE',
+            ], 503);
+        }
+
+        if ($user->tenant_id !== null) {
+            $tenant = $user->relationLoaded('tenant') ? $user->tenant : Tenant::query()->find($user->tenant_id);
+            if ($tenant === null || $tenant->isSuspended()) {
+                return response()->json([
+                    'message' => 'هذه المنصة متوقفة حالياً. يرجى التواصل مع إدارة المنصة.',
+                    'code' => 'TENANT_SUSPENDED',
+                    'tenant_name' => $tenant?->app_name,
+                    'suspension_reason' => $tenant?->suspension_reason,
+                ], 403);
+            }
+            TenantContext::current()->setTenant($tenant);
+        }
+
+        return null;
     }
 
     public function me(Request $request): JsonResponse

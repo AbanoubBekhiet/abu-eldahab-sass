@@ -20,6 +20,7 @@ import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { ConfirmDialog } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
+import { unregisterDevicePushTokensAsync } from '@/lib/notifications';
 import { queryKeys } from '@/lib/queryKeys';
 import { profileSchema, type ProfileValues } from '@/schemas/storefrontSchemas';
 import { useCartStore } from '@/stores/cartStore';
@@ -87,6 +88,7 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
+      await unregisterDevicePushTokensAsync();
       await logoutCustomer();
     } catch {
       // Ignore network errors on logout and clear local session

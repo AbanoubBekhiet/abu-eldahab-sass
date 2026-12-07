@@ -25,5 +25,8 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-storage/app/*firebase*.json
+storage/app/*.json
+storage/app/private/*.json
+*firebase*.json
+*firebase-adminsdk*.json
 *service-account*.json

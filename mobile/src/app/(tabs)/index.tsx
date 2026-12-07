@@ -15,11 +15,11 @@ import {
   fetchCategories,
   fetchNotifications,
   fetchProducts,
+  fetchStorefrontConfig,
 } from '@/api/storefrontApi';
 import { AppImage } from '@/components/ui/AppImage';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { EmptyState, ErrorState, ProductGridSkeleton } from '@/components/ui/StateViews';
-import { useSessionSync } from '@/hooks/useSessionSync';
 import { formatNumber } from '@/lib/format';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -29,11 +29,20 @@ import type { CategoryItem, ProductItem } from '@/types/storefront';
 export default function HomeScreen() {
   const router = useRouter();
   const palette = useBrandTheme();
+  const hydrated = useSessionStore((s) => s.hydrated);
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
   const tenantConfig = useSessionStore((s) => s.tenantConfig);
+  const user = useSessionStore((s) => s.user);
   const token = useSessionStore((s) => s.token);
   const [searchText, setSearchText] = useState('');
-  const { configQuery } = useSessionSync();
+  const isCustomer = !user || user.role === 'customer';
+
+  const configQuery = useQuery({
+    queryKey: queryKeys.config(tenantSlug),
+    queryFn: () => fetchStorefrontConfig(tenantSlug ?? undefined),
+    enabled: hydrated && isCustomer && Boolean(tenantSlug),
+    staleTime: 15_000,
+  });
 
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories(tenantSlug),

@@ -35,7 +35,8 @@ class Product extends Model implements HasMedia
         'barcode',
         'description',
         'price',
-        'compare_at_price',
+        'offer_price',
+        'offer_ends_at',
         'stock_quantity',
         'low_stock_threshold',
         'unit_label',
@@ -50,12 +51,36 @@ class Product extends Model implements HasMedia
     {
         return [
             'price' => 'decimal:2',
-            'compare_at_price' => 'decimal:2',
+            'offer_price' => 'decimal:2',
+            'offer_ends_at' => 'datetime',
             'stock_quantity' => 'integer',
             'low_stock_threshold' => 'integer',
             'status' => ProductStatus::class,
             'is_featured' => 'boolean',
         ];
+    }
+
+    public function hasActiveOffer(): bool
+    {
+        return $this->offer_price !== null
+            && $this->offer_ends_at !== null
+            && $this->offer_ends_at->isFuture()
+            && (float) $this->offer_price < (float) $this->price;
+    }
+
+    public function effectivePrice(?ProductVariant $variant = null): float
+    {
+        if ($variant !== null) {
+            if ($this->hasActiveOffer() && $variant->is_default) {
+                return (float) $this->offer_price;
+            }
+
+            return (float) $variant->price;
+        }
+
+        return $this->hasActiveOffer()
+            ? (float) $this->offer_price
+            : (float) $this->price;
     }
 
     public function registerMediaCollections(): void

@@ -4,6 +4,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { useCartActions } from '@/hooks/useCartActions';
 import { useFavoriteToggle } from '@/hooks/useFavoriteToggle';
 import { formatCurrency, formatNumber } from '@/lib/format';
+import { resolveProductDisplayPricing } from '@/lib/productOffer';
 import { makeCartItemKey, useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -34,13 +35,12 @@ export function ProductCard({
     product.variants?.find((v) => v.is_default && v.is_active) ??
     product.variants?.find((v) => v.is_active) ??
     null;
-  const activePrice = defaultVariant ? Number(defaultVariant.price) : Number(product.price);
-  const compareAtPrice = defaultVariant
-    ? defaultVariant.compare_at_price
-    : product.compare_at_price;
+  const { activePrice, regularPrice, hasActiveOffer } = resolveProductDisplayPricing(
+    product,
+    defaultVariant,
+  );
   const activeStock = defaultVariant ? defaultVariant.stock_quantity : product.stock_quantity;
   const isOutOfStock = product.status === 'out_of_stock' || activeStock <= 0;
-  const hasDiscount = compareAtPrice !== null && compareAtPrice > activePrice;
 
   const itemKey = makeCartItemKey(product.id, defaultVariant?.id ?? null);
   const cartItem = cartItems.find((entry) => entry.key === itemKey) ?? null;
@@ -91,7 +91,7 @@ export function ProductCard({
             />
           </View>
 
-          {hasDiscount && !isOutOfStock ? (
+          {hasActiveOffer && !isOutOfStock ? (
             <View className="absolute left-1.5 top-1.5 rounded-full bg-error px-2 py-0.5">
               <Text className="font-label text-[10px] text-on-error">عرض</Text>
             </View>
@@ -142,9 +142,9 @@ export function ProductCard({
 
       <View className="mt-2 gap-2">
         <View className="flex-row items-baseline justify-end gap-1.5">
-          {hasDiscount && compareAtPrice !== null ? (
+          {hasActiveOffer && regularPrice !== null ? (
             <Text className="font-body text-[11px] text-on-surface-subtle line-through">
-              {formatCurrency(compareAtPrice, currency)}
+              {formatCurrency(regularPrice, currency)}
             </Text>
           ) : null}
           <Text className="font-headline text-sm text-primary">

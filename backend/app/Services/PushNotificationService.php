@@ -24,6 +24,12 @@ class PushNotificationService
                 : 'fcm';
         }
 
+        // A physical device push token belongs only to the currently signed-in account on that device
+        DevicePushToken::query()
+            ->where('expo_push_token', $token)
+            ->where('user_id', '!=', $user->id)
+            ->delete();
+
         return DevicePushToken::query()->updateOrCreate(
             [
                 'user_id' => $user->id,
@@ -61,9 +67,15 @@ class PushNotificationService
 
         $tokens = DevicePushToken::query()
             ->whereIn('user_id', $userIds)
-            ->get();
+            ->get()
+            ->unique('expo_push_token')
+            ->values();
 
         if ($tokens->isEmpty()) {
+            Log::info('Push delivery skipped: no device push tokens found for recipients.', [
+                'user_ids' => $userIds,
+            ]);
+
             return;
         }
 
@@ -78,6 +90,11 @@ class PushNotificationService
         }
 
         if ($fcmTokens->isNotEmpty()) {
+            Log::info('Dispatching FCM v1 push notifications.', [
+                'token_count' => $fcmTokens->count(),
+                'platforms' => $fcmTokens->pluck('platform')->all(),
+                'user_ids' => $fcmTokens->pluck('user_id')->all(),
+            ]);
             $this->sendViaFcmV1($fcmTokens, $title, $body, $data);
         }
     }
@@ -93,7 +110,7 @@ class PushNotificationService
             'sound' => 'default',
             'title' => $title,
             'body' => $body,
-            'channelId' => 'orders',
+            'channelId' => 'orders_v4',
             'priority' => 'high',
             'data' => $data,
         ])->values()->all();
@@ -139,41 +156,72 @@ class PushNotificationService
 
         foreach ($tokens as $deviceToken) {
             try {
-                $payload = [
-                    'message' => [
-                        'token' => $deviceToken->expo_push_token,
+                $message = [
+                    'token' => $deviceToken->expo_push_token,
+                    'notification' => [
+                        'title' => $title,
+                        'body' => $body,
+                    ],
+                    'data' => (object) $stringData,
+                ];
+
+                if ($deviceToken->platform === 'android') {
+                    $message['android'] = [
+                        'priority' => 'high',
                         'notification' => [
-                            'title' => $title,
-                            'body' => $body,
+                            'channel_id' => 'orders_v4',
+                            'default_sound' => true,
+                            'default_vibrate_timings' => true,
                         ],
-                        'data' => $stringData,
-                        'android' => [
-                            'priority' => 'high',
-                            'notification' => [
-                                'channel_id' => 'orders',
+                    ];
+                } elseif ($deviceToken->platform === 'ios') {
+                    $message['apns'] = [
+                        'headers' => [
+                            'apns-priority' => '10',
+                        ],
+                        'payload' => [
+                            'aps' => [
                                 'sound' => 'default',
                             ],
                         ],
-                        'webpush' => [
-                            'notification' => [
-                                'title' => $title,
-                                'body' => $body,
-                                'icon' => '/app-logo.png',
-                                'dir' => 'rtl',
-                                'lang' => 'ar',
-                            ],
+                    ];
+                } elseif ($deviceToken->platform === 'web') {
+                    $message['webpush'] = [
+                        'notification' => [
+                            'title' => $title,
+                            'body' => $body,
+                            'icon' => '/app-logo.png',
+                            'dir' => 'rtl',
+                            'lang' => 'ar',
                         ],
-                    ],
-                ];
+                    ];
+                }
 
-                $response = Http::withToken($accessToken)->timeout(10)->post($endpoint, $payload);
+                $response = Http::withToken($accessToken)->timeout(10)->post($endpoint, [
+                    'message' => $message,
+                ]);
 
                 if ($response->status() === 404) {
+                    Log::warning('FCM push token unregistered (404), deleting stale token.', [
+                        'token_id' => $deviceToken->id,
+                        'user_id' => $deviceToken->user_id,
+                        'body' => $response->body(),
+                    ]);
                     $deviceToken->delete();
                 } elseif (! $response->successful()) {
                     Log::warning('FCM push failed for token', [
                         'token_id' => $deviceToken->id,
+                        'user_id' => $deviceToken->user_id,
+                        'platform' => $deviceToken->platform,
                         'status' => $response->status(),
+                        'body' => $response->body(),
+                    ]);
+                } else {
+                    Log::info('FCM push delivered', [
+                        'token_id' => $deviceToken->id,
+                        'user_id' => $deviceToken->user_id,
+                        'platform' => $deviceToken->platform,
+                        'message_name' => $response->json('name'),
                     ]);
                 }
             } catch (\Throwable $e) {
@@ -202,13 +250,49 @@ class PushNotificationService
         $path = config('services.firebase.credentials');
         if (is_string($path) && trim($path) !== '') {
             $resolved = str_starts_with($path, '/') ? $path : base_path($path);
-            if (is_file($resolved) && is_readable($resolved)) {
-                $decoded = json_decode((string) file_get_contents($resolved), true);
-                if (is_array($decoded) && ! empty($decoded['client_email']) && ! empty($decoded['private_key'])) {
-                    /** @var array{client_email: string, private_key: string, project_id?: string} $decoded */
-                    return $decoded;
-                }
+            $decoded = $this->readServiceAccountFile($resolved);
+            if ($decoded !== null) {
+                return $decoded;
             }
+        }
+
+        // Auto-discover gitignored Firebase service account files placed in storage/app, storage/app/private, or backend root
+        $autoCandidates = array_merge(
+            glob(storage_path('app/*.json')) ?: [],
+            glob(storage_path('app/private/*.json')) ?: [],
+            glob(base_path('*firebase*.json')) ?: [],
+            glob(base_path('*service-account*.json')) ?: [],
+            glob(base_path('*adminsdk*.json')) ?: [],
+        );
+
+        foreach ($autoCandidates as $candidate) {
+            $decoded = $this->readServiceAccountFile($candidate);
+            if ($decoded !== null) {
+                return $decoded;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{client_email: string, private_key: string, project_id?: string}|null
+     */
+    private function readServiceAccountFile(string $resolved): ?array
+    {
+        if (! is_file($resolved) || ! is_readable($resolved)) {
+            return null;
+        }
+
+        $decoded = json_decode((string) file_get_contents($resolved), true);
+        if (
+            is_array($decoded)
+            && ($decoded['type'] ?? null) === 'service_account'
+            && ! empty($decoded['client_email'])
+            && ! empty($decoded['private_key'])
+        ) {
+            /** @var array{client_email: string, private_key: string, project_id?: string} $decoded */
+            return $decoded;
         }
 
         return null;
@@ -258,6 +342,11 @@ class PushNotificationService
 
                 return $token;
             }
+
+            Log::warning('Firebase OAuth response missing access_token', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
         } catch (\Throwable $e) {
             Log::warning('Failed exchanging Firebase OAuth token', ['error' => $e->getMessage()]);
         }

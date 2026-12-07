@@ -8,6 +8,7 @@ import { fetchMaintenanceStatusApi, logoutManagementApi } from '@/api/management
 import { logoutCustomer } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppLogo } from '@/components/ui/AppLogo';
+import { unregisterDevicePushTokensAsync } from '@/lib/notifications';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
@@ -41,6 +42,7 @@ export function MaintenanceView() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
+      await unregisterDevicePushTokensAsync();
       if (user?.role === 'customer') {
         await logoutCustomer();
       } else if (user) {
@@ -53,13 +55,13 @@ export function MaintenanceView() {
       clearMaintenanceMode();
       queryClient.clear();
       setLoggingOut(false);
-      router.replace('/(auth)/login?mode=management');
+      router.replace('/(auth)/login');
     }
   };
 
   const handleSuperAdminLogin = () => {
     clearMaintenanceMode();
-    router.replace('/(auth)/login?mode=management');
+    router.replace('/(auth)/login');
   };
 
   return (

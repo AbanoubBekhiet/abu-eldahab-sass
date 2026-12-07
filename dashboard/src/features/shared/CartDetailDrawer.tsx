@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Package, Phone, ShoppingCart, User } from 'lucide-react';
 import { Badge, Drawer, EmptyState } from '@/components/ui';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
@@ -7,9 +8,56 @@ interface CartDetailDrawerProps {
   cart: ActiveCart | null;
   onClose: () => void;
   currency?: string;
+  tenantLogoUrl?: string | null;
 }
 
-export function CartDetailDrawer({ cart, onClose, currency = 'ج.م' }: CartDetailDrawerProps) {
+function CartItemThumbnail({
+  imageUrl,
+  fallbackLogoUrl,
+  alt,
+}: {
+  imageUrl: string | null;
+  fallbackLogoUrl: string | null;
+  alt: string;
+}) {
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const activeSrc =
+    imageUrl && !failedUrls.includes(imageUrl)
+      ? imageUrl
+      : fallbackLogoUrl && !failedUrls.includes(fallbackLogoUrl)
+        ? fallbackLogoUrl
+        : null;
+
+  if (!activeSrc) {
+    return (
+      <div className="w-10 h-10 rounded-md bg-ice-surface text-primary flex items-center justify-center shrink-0">
+        <Package className="w-4 h-4" aria-hidden="true" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={activeSrc}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() =>
+        setFailedUrls((prev) => (prev.includes(activeSrc) ? prev : [...prev, activeSrc]))
+      }
+      className="w-10 h-10 rounded-md object-cover border border-outline-subtle shrink-0"
+    />
+  );
+}
+
+export function CartDetailDrawer({
+  cart,
+  onClose,
+  currency = 'ج.م',
+  tenantLogoUrl = null,
+}: CartDetailDrawerProps) {
+  const fallbackLogoUrl = cart?.tenant_logo_url ?? tenantLogoUrl ?? null;
+
   return (
     <Drawer
       open={cart !== null}
@@ -64,19 +112,11 @@ export function CartDetailDrawer({ cart, onClose, currency = 'ج.م' }: CartDeta
                 {cart.items.map((item) => (
                   <div key={item.id} className="p-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      {item.image_url ? (
-                        <img
-                          src={item.image_url}
-                          alt={item.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-10 h-10 rounded-md object-cover border border-outline-subtle shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-md bg-ice-surface text-primary flex items-center justify-center shrink-0">
-                          <Package className="w-4 h-4" aria-hidden="true" />
-                        </div>
-                      )}
+                      <CartItemThumbnail
+                        imageUrl={item.image_url}
+                        fallbackLogoUrl={fallbackLogoUrl}
+                        alt={item.name}
+                      />
                       <div className="flex flex-col min-w-0">
                         <span className="font-title text-title-sm text-on-surface truncate">
                           {item.name}

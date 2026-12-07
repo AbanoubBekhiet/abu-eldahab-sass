@@ -9,6 +9,7 @@ use App\Http\Requests\Merchant\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\ProductOfferNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -18,6 +19,10 @@ use Illuminate\Support\Str;
 
 class MerchantProductController extends Controller
 {
+    public function __construct(
+        private readonly ProductOfferNotificationService $offerNotificationService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Product::class);
@@ -75,7 +80,8 @@ class MerchantProductController extends Controller
                 'slug' => $slug,
                 'description' => $validated['description'] ?? null,
                 'price' => $validated['price'],
-                'compare_at_price' => $validated['compare_at_price'] ?? null,
+                'offer_price' => $validated['offer_price'] ?? null,
+                'offer_ends_at' => $validated['offer_ends_at'] ?? null,
                 'stock_quantity' => $validated['stock_quantity'],
                 'low_stock_threshold' => $validated['low_stock_threshold'] ?? 5,
                 'unit_label' => $validated['unit_label'] ?? 'قطعة',
@@ -98,6 +104,10 @@ class MerchantProductController extends Controller
             return $product;
         });
 
+        if ($product->hasActiveOffer()) {
+            $this->offerNotificationService->notifyOfferCreated($product);
+        }
+
         return response()->json([
             'data' => new ProductResource($product->load(['category', 'variants', 'media'])),
         ], 201);
@@ -117,6 +127,9 @@ class MerchantProductController extends Controller
         Gate::authorize('update', $product);
 
         $validated = $request->validated();
+        $wasOfferActive = $product->hasActiveOffer();
+        $prevOfferPrice = $product->offer_price !== null ? (float) $product->offer_price : null;
+        $prevOfferEndsAt = $product->offer_ends_at?->getTimestamp();
 
         DB::transaction(function () use ($product, $validated): void {
             $fields = collect($validated)->except(['variants'])->toArray();
@@ -129,8 +142,18 @@ class MerchantProductController extends Controller
             }
         });
 
+        $freshProduct = $product->fresh(['category', 'variants', 'media']) ?? $product;
+
+        $offerChanged = ! $wasOfferActive
+            || (float) $freshProduct->offer_price !== $prevOfferPrice
+            || $freshProduct->offer_ends_at?->getTimestamp() !== $prevOfferEndsAt;
+
+        if ($freshProduct->hasActiveOffer() && $offerChanged) {
+            $this->offerNotificationService->notifyOfferCreated($freshProduct);
+        }
+
         return response()->json([
-            'data' => new ProductResource($product->fresh(['category', 'variants', 'media']) ?? $product),
+            'data' => new ProductResource($freshProduct),
         ]);
     }
 
@@ -190,7 +213,6 @@ class MerchantProductController extends Controller
                 'label' => $variantData['label'],
                 'label_en' => null,
                 'price' => $variantData['price'],
-                'compare_at_price' => $variantData['compare_at_price'] ?? null,
                 'stock_quantity' => $variantData['stock_quantity'],
                 'is_default' => (bool) ($variantData['is_default'] ?? ($index === 0)),
                 'sort_order' => $index,

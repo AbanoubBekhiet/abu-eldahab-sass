@@ -1,18 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock, Mail, Phone, Shield, Store, UserPlus } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { Lock, Phone, UserCheck, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { loginManagementApi } from '@/api/managementApi';
-import { fetchCart, loginCustomer, loginCustomerDirect } from '@/api/storefrontApi';
+import { unifiedLoginApi } from '@/api/managementApi';
+import { fetchCart } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { AppLogo } from '@/components/ui/AppLogo';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
+import { resolvePostLoginRoute } from '@/lib/authRedirect';
 import { queryKeys } from '@/lib/queryKeys';
 import { loginSchema, type LoginValues } from '@/schemas/storefrontSchemas';
 import { useCartStore } from '@/stores/cartStore';
@@ -20,11 +21,9 @@ import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
-type LoginMode = 'customer' | 'management';
-type CustomerKind = 'existing' | 'new';
+type AuthWindow = 'existing' | 'new';
 
 export default function UnifiedLoginScreen() {
-  const { mode: initialModeParam } = useLocalSearchParams<{ mode?: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const palette = useBrandTheme();
@@ -33,10 +32,7 @@ export default function UnifiedLoginScreen() {
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const showToast = useToastStore((s) => s.showToast);
 
-  const [mode, setMode] = useState<LoginMode>(
-    initialModeParam === 'management' ? 'management' : 'customer',
-  );
-  const [customerKind, setCustomerKind] = useState<CustomerKind>('existing');
+  const [activeWindow, setActiveWindow] = useState<AuthWindow>('existing');
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -49,64 +45,38 @@ export default function UnifiedLoginScreen() {
     defaultValues: { identifier: '', password: '' },
   });
 
-  const onSubmitCustomer = async (values: LoginValues) => {
+  const onSubmitUnified = async (values: LoginValues) => {
     setServerError(null);
     setLoading(true);
     try {
-      const payload = {
+      const auth = await unifiedLoginApi({
         identifier: values.identifier.trim(),
         password: values.password,
-        device_name: `${Platform.OS}-customer-app`,
-      };
-      const auth = tenantSlug
-        ? await loginCustomer(payload).catch(() => loginCustomerDirect(payload))
-        : await loginCustomerDirect(payload);
+        device_name: `${Platform.OS}-app`,
+      });
 
       await setAuth(auth.user, auth.token);
+      const targetRoute = resolvePostLoginRoute(auth.user);
 
-      const resolvedSlug = auth.user.tenant?.slug ?? tenantSlug;
-      if (resolvedSlug) {
-        queryClient.removeQueries({ queryKey: ['cart'] });
-        queryClient.removeQueries({ queryKey: ['favorites'] });
-        queryClient.removeQueries({ queryKey: ['addresses'] });
-        queryClient.removeQueries({ queryKey: ['orders'] });
-        const dbCart = await fetchCart();
-        replaceFromServer(resolvedSlug, dbCart);
-        queryClient.setQueryData(queryKeys.cart(resolvedSlug), dbCart);
+      if (targetRoute === '/(tabs)') {
+        const resolvedSlug = auth.user.tenant?.slug ?? tenantSlug;
+        if (resolvedSlug) {
+          queryClient.removeQueries({ queryKey: ['cart'] });
+          queryClient.removeQueries({ queryKey: ['favorites'] });
+          queryClient.removeQueries({ queryKey: ['addresses'] });
+          queryClient.removeQueries({ queryKey: ['orders'] });
+          const dbCart = await fetchCart();
+          replaceFromServer(resolvedSlug, dbCart);
+          queryClient.setQueryData(queryKeys.cart(resolvedSlug), dbCart);
+        }
+      } else {
+        queryClient.clear();
       }
 
       showToast(`أهلاً بك يا ${auth.user.name}`, 'success');
-      router.replace('/(tabs)');
+      router.replace(targetRoute);
     } catch (err) {
       setServerError(extractErrorMessage(err, 'بيانات الدخول غير صحيحة.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onSubmitManagement = async (values: LoginValues) => {
-    setServerError(null);
-    setLoading(true);
-    try {
-      const auth = await loginManagementApi({
-        email: values.identifier.trim(),
-        password: values.password,
-        device_name: `${Platform.OS}-management-app`,
-      });
-      await setAuth(auth.user, auth.token);
-      queryClient.clear();
-
-      showToast(`أهلاً بك يا ${auth.user.name}`, 'success');
-
-      if (auth.user.role === 'super_admin' && !auth.user.impersonating) {
-        router.replace('/admin');
-      } else if (auth.user.tenant && !auth.user.tenant.onboarded_at) {
-        router.replace('/merchant/onboarding');
-      } else {
-        router.replace('/merchant');
-      }
-    } catch (err) {
-      setServerError(extractErrorMessage(err, 'بيانات دخول الإدارة غير صحيحة.'));
     } finally {
       setLoading(false);
     }
@@ -116,9 +86,7 @@ export default function UnifiedLoginScreen() {
     <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
       <ScreenHeader
         title="تسجيل الدخول"
-        subtitle={
-          mode === 'management' ? 'بوابة الإدارة والتجار والسب أدمن' : 'بوابة العميل'
-        }
+        subtitle={activeWindow === 'new' ? 'إنشاء حساب عميل جديد' : 'الدخول إلى حسابك'}
         showBack={false}
       />
       <KeyboardAvoidingView
@@ -131,189 +99,82 @@ export default function UnifiedLoginScreen() {
               <AppLogo size={72} roundedClassName="rounded-2xl" />
               <Text className="font-headline text-base text-on-surface">تطبيقي</Text>
             </View>
-            {/* Primary Portal Switcher: Customer (Default) vs Management */}
-            <View className="flex-row gap-2 rounded-lg bg-surface p-1">
+
+            {/* Two Windows: Returning Account (All Roles) vs New Customer Sign Up */}
+            <View className="flex-row gap-2">
               <Pressable
                 onPress={() => {
-                  setMode('management');
+                  setActiveWindow('new');
                   setServerError(null);
                 }}
                 accessibilityRole="button"
                 className={[
-                  'flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-md px-3',
-                  mode === 'management' ? 'bg-primary' : '',
+                  'flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-lg border px-3',
+                  activeWindow === 'new'
+                    ? 'border-primary bg-ice-surface'
+                    : 'border-outline-subtle bg-surface',
                 ].join(' ')}
               >
-                <Shield
+                <UserPlus
                   size={15}
-                  color={mode === 'management' ? palette.onPrimary : palette.onSurfaceMuted}
+                  color={activeWindow === 'new' ? palette.primary : palette.onSurfaceMuted}
                 />
                 <Text
                   className={[
                     'font-label text-xs',
-                    mode === 'management' ? 'text-on-primary' : 'text-on-surface-muted',
+                    activeWindow === 'new' ? 'text-primary' : 'text-on-surface-muted',
                   ].join(' ')}
                 >
-                  الإدارة والتجار
+                  عميل جديد
                 </Text>
               </Pressable>
 
               <Pressable
                 onPress={() => {
-                  setMode('customer');
+                  setActiveWindow('existing');
                   setServerError(null);
                 }}
                 accessibilityRole="button"
                 className={[
-                  'flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-md px-3',
-                  mode === 'customer' ? 'bg-primary' : '',
+                  'flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-lg border px-3',
+                  activeWindow === 'existing'
+                    ? 'border-primary bg-ice-surface'
+                    : 'border-outline-subtle bg-surface',
                 ].join(' ')}
               >
-                <Store
+                <UserCheck
                   size={15}
-                  color={mode === 'customer' ? palette.onPrimary : palette.onSurfaceMuted}
+                  color={activeWindow === 'existing' ? palette.primary : palette.onSurfaceMuted}
                 />
                 <Text
                   className={[
                     'font-label text-xs',
-                    mode === 'customer' ? 'text-on-primary' : 'text-on-surface-muted',
+                    activeWindow === 'existing' ? 'text-primary' : 'text-on-surface-muted',
                   ].join(' ')}
                 >
-                  حساب العميل
+                  مسجل قبل كده
                 </Text>
               </Pressable>
             </View>
 
-            {mode === 'customer' ? (
-              <>
-                {/* Returning vs New Customer Two-Button Choice */}
-                <View className="flex-row gap-2">
-                  <Pressable
-                    onPress={() => {
-                      setCustomerKind('new');
-                      setServerError(null);
-                    }}
-                    accessibilityRole="button"
-                    className={[
-                      'flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-lg border px-3',
-                      customerKind === 'new'
-                        ? 'border-primary bg-ice-surface'
-                        : 'border-outline-subtle bg-surface',
-                    ].join(' ')}
-                  >
-                    <UserPlus
-                      size={15}
-                      color={customerKind === 'new' ? palette.primary : palette.onSurfaceMuted}
-                    />
-                    <Text
-                      className={[
-                        'font-label text-xs',
-                        customerKind === 'new' ? 'text-primary' : 'text-on-surface-muted',
-                      ].join(' ')}
-                    >
-                      عميل جديد
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      setCustomerKind('existing');
-                      setServerError(null);
-                    }}
-                    accessibilityRole="button"
-                    className={[
-                      'flex-1 min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-lg border px-3',
-                      customerKind === 'existing'
-                        ? 'border-primary bg-ice-surface'
-                        : 'border-outline-subtle bg-surface',
-                    ].join(' ')}
-                  >
-                    <Phone
-                      size={15}
-                      color={customerKind === 'existing' ? palette.primary : palette.onSurfaceMuted}
-                    />
-                    <Text
-                      className={[
-                        'font-label text-xs',
-                        customerKind === 'existing' ? 'text-primary' : 'text-on-surface-muted',
-                      ].join(' ')}
-                    >
-                      مسجل قبل كده
-                    </Text>
-                  </Pressable>
-                </View>
-
-                {customerKind === 'new' ? (
-                  <View className="gap-3 rounded-lg border border-outline bg-ice-surface p-4">
-                    <Text className="font-headline text-sm text-on-ice-surface text-right">
-                      إنشاء حساب عميل جديد
-                    </Text>
-                    <Text className="font-body text-xs leading-5 text-on-ice-surface text-right">
-                      اختر المتجر الذي ترغب في التسجيل به أولاً ثم أدخل بياناتك وعنوان التوصيل على الخريطة.
-                    </Text>
-                    <AppButton
-                      label="اختيار المتجر وملء البيانات"
-                      onPress={() => router.push('/(auth)/store-entry')}
-                      fullWidth
-                    />
-                  </View>
-                ) : (
-                  <>
-                    <Controller
-                      control={control}
-                      name="identifier"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <AppInput
-                          label="رقم الهاتف أو البريد الإلكتروني"
-                          placeholder="+201024589120"
-                          autoCapitalize="none"
-                          value={value}
-                          onBlur={onBlur}
-                          onChangeText={onChange}
-                          error={errors.identifier?.message}
-                          leadingIcon={<Phone size={18} color={palette.onSurfaceSubtle} />}
-                        />
-                      )}
-                    />
-
-                    <Controller
-                      control={control}
-                      name="password"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <AppInput
-                          label="كلمة المرور"
-                          placeholder="••••••••"
-                          secureTextEntry
-                          value={value}
-                          onBlur={onBlur}
-                          onChangeText={onChange}
-                          error={errors.password?.message}
-                          leadingIcon={<Lock size={18} color={palette.onSurfaceSubtle} />}
-                        />
-                      )}
-                    />
-
-                    {serverError ? (
-                      <View className="rounded-md bg-error-container px-3.5 py-2.5">
-                        <Text className="font-body text-xs text-on-error-container text-right">
-                          {serverError}
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    <AppButton
-                      label="تسجيل الدخول"
-                      onPress={handleSubmit(onSubmitCustomer)}
-                      loading={loading}
-                      fullWidth
-                    />
-                  </>
-                )}
-              </>
+            {activeWindow === 'new' ? (
+              <View className="gap-3 rounded-lg border border-outline bg-ice-surface p-4">
+                <Text className="font-headline text-sm text-on-ice-surface text-right">
+                  إنشاء حساب عميل جديد
+                </Text>
+                <Text className="font-body text-xs leading-5 text-on-ice-surface text-right">
+                  اختر المتجر الذي ترغب في التسجيل به أولاً ثم أدخل بياناتك وعنوان التوصيل على الخريطة.
+                </Text>
+                <AppButton
+                  label="اختيار المتجر وملء البيانات"
+                  onPress={() => router.push('/(auth)/store-entry')}
+                  fullWidth
+                />
+              </View>
             ) : (
               <>
                 <Text className="font-body text-xs leading-5 text-on-surface-muted text-right">
-                  سجّل دخولك بحساب المشرف العام أو التاجر أو الموظف (السب أدمن) لإدارة المنصة والمتجر من التطبيق.
+                  أدخل رقم الهاتف أو البريد الإلكتروني وكلمة المرور، وسيتم توجيهك تلقائياً حسب نوع حسابك.
                 </Text>
 
                 <Controller
@@ -321,15 +182,14 @@ export default function UnifiedLoginScreen() {
                   name="identifier"
                   render={({ field: { onChange, onBlur, value } }) => (
                     <AppInput
-                      label="البريد الإلكتروني الإداري"
-                      placeholder="admin@example.com"
+                      label="رقم الهاتف أو البريد الإلكتروني"
+                      placeholder="+201024589120 أو name@example.com"
                       autoCapitalize="none"
-                      keyboardType="email-address"
                       value={value}
                       onBlur={onBlur}
                       onChangeText={onChange}
                       error={errors.identifier?.message}
-                      leadingIcon={<Mail size={18} color={palette.onSurfaceSubtle} />}
+                      leadingIcon={<Phone size={18} color={palette.onSurfaceSubtle} />}
                     />
                   )}
                 />
@@ -361,7 +221,7 @@ export default function UnifiedLoginScreen() {
 
                 <AppButton
                   label="تسجيل الدخول"
-                  onPress={handleSubmit(onSubmitManagement)}
+                  onPress={handleSubmit(onSubmitUnified)}
                   loading={loading}
                   fullWidth
                 />

@@ -18,7 +18,6 @@ class ProductVariantResource extends JsonResource
             'id' => $this->id,
             'label' => $this->label,
             'price' => (float) $this->price,
-            'compare_at_price' => $this->compare_at_price !== null ? (float) $this->compare_at_price : null,
             'stock_quantity' => $this->stock_quantity,
             'is_default' => $this->is_default,
             'sort_order' => $this->sort_order,

@@ -16,6 +16,7 @@ class MerchantCartController extends Controller
     {
         $carts = Cart::query()
             ->with([
+                'tenant.media',
                 'user.addresses' => fn ($q) => $q->where('is_default', true),
                 'items.product.media',
                 'items.variant',
@@ -41,7 +42,7 @@ class MerchantCartController extends Controller
         Gate::authorize('view', $cart);
 
         return response()->json([
-            'data' => new CartResource($cart->load(['user', 'items.product.media', 'items.variant'])),
+            'data' => new CartResource($cart->load(['tenant.media', 'user.addresses', 'items.product.media', 'items.variant'])),
         ]);
     }
 }

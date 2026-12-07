@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { logoutManagementApi } from '@/api/managementApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { ConfirmDialog } from '@/components/ui/StateViews';
+import { unregisterDevicePushTokensAsync } from '@/lib/notifications';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
@@ -70,6 +71,7 @@ export default function MerchantMoreScreen() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
+      await unregisterDevicePushTokensAsync();
       await logoutManagementApi();
     } catch {
       // Ignore network errors

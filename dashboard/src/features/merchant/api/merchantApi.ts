@@ -259,12 +259,21 @@ export async function fetchProductDetailApi(productId: number): Promise<ProductI
 }
 
 function normalizeProductPayload(values: ProductFormValues) {
+  const hasActivePayload =
+    values.has_offer && values.offer_price !== null && Boolean(values.offer_ends_at?.trim());
+  let normalizedEndsAt: string | null = null;
+  if (hasActivePayload && values.offer_ends_at) {
+    const parsed = new Date(values.offer_ends_at);
+    normalizedEndsAt = Number.isNaN(parsed.getTime()) ? values.offer_ends_at : parsed.toISOString();
+  }
+
   return {
     category_id: values.category_id,
     name: values.name,
     description: values.description || null,
     price: values.price,
-    compare_at_price: values.compare_at_price,
+    offer_price: hasActivePayload ? values.offer_price : null,
+    offer_ends_at: hasActivePayload ? normalizedEndsAt : null,
     stock_quantity: values.stock_quantity,
     low_stock_threshold: values.low_stock_threshold,
     unit_label: values.unit_label,
@@ -274,7 +283,6 @@ function normalizeProductPayload(values: ProductFormValues) {
       ...(v.id ? { id: v.id } : {}),
       label: v.label,
       price: v.price,
-      compare_at_price: v.compare_at_price,
       stock_quantity: v.stock_quantity,
       is_default: v.is_default,
       is_active: v.is_active,

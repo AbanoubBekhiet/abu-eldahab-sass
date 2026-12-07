@@ -219,6 +219,8 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
               {
                 id: 33,
                 tenant_id: 2,
+                tenant_name: 'سوبر ماركت الخير',
+                tenant_logo_url: 'https://cdn.example/store-logo.png',
                 status: 'active',
                 items_count: 2,
                 subtotal: 120,
@@ -258,6 +260,8 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
     await user.click(screen.getByRole('button', { name: 'عرض السلة' }));
 
     expect(await screen.findByText('حليب مزرعة طازج')).toBeInTheDocument();
+    const fallbackImg = screen.getByAltText('حليب مزرعة طازج');
+    expect(fallbackImg).toHaveAttribute('src', 'https://cdn.example/store-logo.png');
   });
 
   it('allows super admin to list merchants and trigger audited impersonation', async () => {
@@ -555,6 +559,7 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
     expect(screen.queryByLabelText('اسم المنصة')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('العملة الافتراضية')).not.toBeInTheDocument();
     expect(screen.getByLabelText('بريد الدعم الفني')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'حفظ التعديلات' })).toHaveLength(1);
   });
 
   it('renders AdminRentPaymentsPage with monthly summary and store payment status', async () => {

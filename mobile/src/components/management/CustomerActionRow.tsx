@@ -95,6 +95,7 @@ export function OrderOrCartItemCard({
   name,
   variantLabel,
   imageUrl,
+  storeLogoUri,
   quantity,
   unitPrice,
   lineTotal,
@@ -102,6 +103,7 @@ export function OrderOrCartItemCard({
   name: string;
   variantLabel?: string | null;
   imageUrl?: string | null;
+  storeLogoUri?: string | null;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -131,6 +133,7 @@ export function OrderOrCartItemCard({
           <AppImage
             uri={imageUrl ?? null}
             fallbackToStoreLogo
+            storeLogoUri={storeLogoUri}
             fallback={<Package size={18} color={palette.primary} />}
           />
         </View>
