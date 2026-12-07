@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
+use App\Support\MediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -40,17 +41,24 @@ class OrderResource extends JsonResource
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
             'items_count' => $this->whenCounted('items', fn (): int => (int) $this->items_count),
-            'items' => $this->whenLoaded('items', fn () => $this->items->map(fn (OrderItem $item): array => [
-                'id' => $item->id,
-                'product_id' => $item->product_id,
-                'product_variant_id' => $item->product_variant_id,
-                'name' => $item->product_name_snapshot,
-                'variant_label' => $item->variant_label_snapshot,
-                'sku' => $item->sku_snapshot,
-                'unit_price' => (float) $item->unit_price,
-                'quantity' => $item->quantity,
-                'line_total' => (float) $item->line_total,
-            ])->values()),
+            'items' => $this->whenLoaded('items', fn () => $this->items->map(function (OrderItem $item) use ($request): array {
+                $media = $item->relationLoaded('product')
+                    ? $item->product?->getFirstMedia('images')
+                    : null;
+
+                return [
+                    'id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'product_variant_id' => $item->product_variant_id,
+                    'name' => $item->product_name_snapshot,
+                    'variant_label' => $item->variant_label_snapshot,
+                    'sku' => $item->sku_snapshot,
+                    'image_url' => MediaUrl::fromMedia($media, $request, 'thumb'),
+                    'unit_price' => (float) $item->unit_price,
+                    'quantity' => $item->quantity,
+                    'line_total' => (float) $item->line_total,
+                ];
+            })->values()),
             'status_history' => $this->whenLoaded('statusHistories', fn () => $this->statusHistories->map(fn (OrderStatusHistory $entry): array => [
                 'id' => $entry->id,
                 'from_status' => $entry->from_status?->value,

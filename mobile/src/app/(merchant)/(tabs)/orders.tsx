@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { Search, User } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -18,17 +19,20 @@ import {
   updateMerchantOrderStatusApi,
 } from '@/api/managementApi';
 import {
-  ALL_ORDER_STATUSES,
-  DARK_MODAL_BACKDROP_STYLE,
-  FilterChipStrip,
-} from '@/components/management/ManagementShared';
-import { AppBadge } from '@/components/ui/AppBadge';
+  CustomerContactActions,
+  OrderOrCartItemCard,
+} from '@/components/management/CustomerActionRow';
+import { DARK_MODAL_BACKDROP_STYLE } from '@/components/management/ManagementShared';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
+import { DropdownSelect } from '@/components/ui/DropdownSelect';
 import { EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
-import { ORDER_STATUS_DISPLAY } from '@/lib/orderStatusDisplay';
+import {
+  ORDER_STATUS_FILTER_OPTIONS,
+  ORDER_STATUS_OPTIONS,
+} from '@/lib/orderStatusDisplay';
 import { queryKeys } from '@/lib/queryKeys';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -36,6 +40,7 @@ import { useBrandTheme } from '@/theme/BrandThemeProvider';
 import type { OrderStatus, OrderSummary } from '@/types/storefront';
 
 export default function MerchantOrdersScreen() {
+  const router = useRouter();
   const palette = useBrandTheme();
   const queryClient = useQueryClient();
   const user = useSessionStore((s) => s.user);
@@ -43,7 +48,7 @@ export default function MerchantOrdersScreen() {
   const showToast = useToastStore((s) => s.showToast);
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('pending');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('pending');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [detailOrder, setDetailOrder] = useState<OrderSummary | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -101,63 +106,35 @@ export default function MerchantOrdersScreen() {
     }
   };
 
-  const renderOrder = ({ item }: { item: OrderSummary }) => {
-    const currentDisplay = ORDER_STATUS_DISPLAY[item.status];
-    return (
-      <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
-        <Pressable onPress={() => void openDetail(item)} className="gap-1.5">
-          <View className="flex-row items-center justify-between">
-            <AppBadge
-              label={currentDisplay.label}
-              badgeClassName={currentDisplay.badgeClassName}
-              textClassName={currentDisplay.textClassName}
-            />
-            <Text className="font-headline text-sm text-on-surface">#{item.order_number}</Text>
-          </View>
-          <View className="flex-row items-center justify-between">
-            <Text className="font-headline text-sm text-primary">{formatCurrency(item.total)}</Text>
-            <Text className="font-body text-xs text-on-surface-muted">
-              {item.customer_name} • {item.customer_phone}
-            </Text>
-          </View>
-          <Text className="font-body text-[11px] text-on-surface-subtle text-right">
-            {formatDateTime(item.placed_at)}
-            {item.items_count !== undefined ? ` • ${formatNumber(item.items_count)} منتج` : ''}
+  const renderOrder = ({ item }: { item: OrderSummary }) => (
+    <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
+      <Pressable onPress={() => void openDetail(item)} className="gap-1.5">
+        <View className="flex-row items-center justify-between gap-2">
+          <DropdownSelect
+            title="تغيير حالة الطلب"
+            compact
+            value={item.status}
+            disabled={statusMutation.isPending}
+            options={ORDER_STATUS_OPTIONS}
+            onSelect={(nextStatus) =>
+              statusMutation.mutate({ orderId: item.id, status: nextStatus })
+            }
+          />
+          <Text className="font-headline text-sm text-on-surface">#{item.order_number}</Text>
+        </View>
+        <View className="flex-row items-center justify-between">
+          <Text className="font-headline text-sm text-primary">{formatCurrency(item.total)}</Text>
+          <Text className="font-body text-xs text-on-surface-muted">
+            {item.customer_name} • {item.customer_phone}
           </Text>
-        </Pressable>
-
-        {/* Inline instant status update pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-1.5 pt-1">
-            {ALL_ORDER_STATUSES.map((st) => {
-              const info = ORDER_STATUS_DISPLAY[st];
-              const isActive = item.status === st;
-              return (
-                <Pressable
-                  key={st}
-                  disabled={statusMutation.isPending || isActive}
-                  onPress={() => statusMutation.mutate({ orderId: item.id, status: st })}
-                  className={[
-                    'rounded-full border px-2.5 py-1',
-                    isActive ? info.badgeClassName : 'border-outline-subtle bg-surface',
-                  ].join(' ')}
-                >
-                  <Text
-                    className={[
-                      'font-label text-[11px]',
-                      isActive ? info.textClassName : 'text-on-surface-muted',
-                    ].join(' ')}
-                  >
-                    {info.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
-      </View>
-    );
-  };
+        </View>
+        <Text className="font-body text-[11px] text-on-surface-subtle text-right">
+          {formatDateTime(item.placed_at)}
+          {item.items_count !== undefined ? ` • ${formatNumber(item.items_count)} منتج` : ''}
+        </Text>
+      </Pressable>
+    </View>
+  );
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['top']}>
@@ -172,18 +149,11 @@ export default function MerchantOrdersScreen() {
           onChangeText={setSearch}
           leadingIcon={<Search size={18} color={palette.onSurfaceSubtle} />}
         />
-        <FilterChipStrip
-          selected={statusFilter}
+        <DropdownSelect
+          title="تصفية حسب حالة الطلب"
+          value={statusFilter}
+          options={ORDER_STATUS_FILTER_OPTIONS}
           onSelect={setStatusFilter}
-          items={[
-            { value: 'pending', label: 'قيد الانتظار' },
-            { value: 'all', label: 'الكل' },
-            { value: 'confirmed', label: 'مؤكد' },
-            { value: 'preparing', label: 'تجهيز' },
-            { value: 'out_for_delivery', label: 'التوصيل' },
-            { value: 'delivered', label: 'تم التوصيل' },
-            { value: 'cancelled', label: 'ملغي' },
-          ]}
         />
       </View>
 
@@ -261,26 +231,54 @@ export default function MerchantOrdersScreen() {
                   {detailLoading ? (
                     <ActivityIndicator className="py-3" color={palette.primary} />
                   ) : (
-                    detailOrder.items?.map((entry) => (
-                      <View
-                        key={entry.id}
-                        className="flex-row items-center justify-between border-t border-outline-subtle pt-2"
-                      >
-                        <Text className="font-headline text-xs text-primary">
-                          {formatCurrency(entry.line_total)}
-                        </Text>
-                        <Text className="font-body text-xs text-on-surface text-right">
-                          {entry.name} × {formatNumber(entry.quantity)}
-                        </Text>
-                      </View>
-                    ))
+                    <View className="gap-2">
+                      {detailOrder.items?.map((entry) => (
+                        <OrderOrCartItemCard
+                          key={entry.id}
+                          name={entry.name}
+                          variantLabel={entry.variant_label}
+                          imageUrl={entry.image_url}
+                          quantity={entry.quantity}
+                          unitPrice={entry.unit_price}
+                          lineTotal={entry.line_total}
+                        />
+                      ))}
+                    </View>
                   )}
                   <View className="flex-row items-center justify-between border-t border-outline-subtle pt-2">
                     <Text className="font-headline text-base text-primary">
                       {formatCurrency(detailOrder.total)}
                     </Text>
-                    <Text className="font-title text-sm text-on-surface">الإجمالي (دفع عند الاستلام)</Text>
+                    <Text className="font-title text-sm text-on-surface">
+                      الإجمالي (دفع عند الاستلام)
+                    </Text>
                   </View>
+
+                  <CustomerContactActions
+                    phone={detailOrder.customer_phone}
+                    addressText={
+                      detailOrder.shipping_address
+                        ? [detailOrder.shipping_address.area, detailOrder.shipping_address.street]
+                            .filter(Boolean)
+                            .join(' - ')
+                        : null
+                    }
+                  />
+
+                  {detailOrder.customer_id ? (
+                    <AppButton
+                      label="عرض بروفايل العميل"
+                      variant="secondary"
+                      size="sm"
+                      icon={<User size={15} color={palette.onSecondary} />}
+                      onPress={() => {
+                        const cid = detailOrder.customer_id;
+                        setSelectedOrderId(null);
+                        if (cid) router.push(`/(merchant)/customer/${cid}`);
+                      }}
+                      fullWidth
+                    />
+                  ) : null}
                 </>
               ) : null}
               <AppButton

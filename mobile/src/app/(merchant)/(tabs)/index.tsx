@@ -73,7 +73,7 @@ export default function MerchantOverviewScreen() {
               <KpiCard
                 label="مبيعات اليوم"
                 value={formatCurrency(data.kpis.today_sales)}
-                sublabel={`إجمالي الإيرادات: ${formatCurrency(data.kpis.total_revenue)}`}
+                sublabel={`مبيعات الشهر: ${formatCurrency(data.kpis.month_sales)}`}
               />
               <KpiCard
                 label="طلبات قيد الانتظار"
@@ -83,12 +83,11 @@ export default function MerchantOverviewScreen() {
               <KpiCard
                 label="السلال النشطة"
                 value={formatNumber(data.kpis.active_carts_count)}
-                sublabel={`الطلبات الجارية: ${formatNumber(data.kpis.active_orders_count)}`}
+                onPress={() => router.push('/(merchant)/active-carts')}
               />
               <KpiCard
                 label="نواقص المخزون"
                 value={formatNumber(data.kpis.low_stock_count)}
-                sublabel={`العملاء: ${formatNumber(data.kpis.total_customers_count)}`}
               />
             </View>
 

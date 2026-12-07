@@ -1,9 +1,22 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import { ChevronDown, ChevronUp, MapPin, User } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchMerchantActiveCartsApi } from '@/api/managementApi';
+import {
+  CustomerContactActions,
+  OrderOrCartItemCard,
+} from '@/components/management/CustomerActionRow';
+import { AppButton } from '@/components/ui/AppButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
@@ -18,6 +31,8 @@ export default function MerchantActiveCartsScreen() {
   const palette = useBrandTheme();
   const user = useSessionStore((s) => s.user);
   const tenantId = user?.tenant?.id ?? null;
+
+  const [expandedCartId, setExpandedCartId] = useState<number | null>(null);
 
   const cartsQuery = useInfiniteQuery({
     queryKey: queryKeys.merchant.activeCarts(tenantId),
@@ -34,31 +49,105 @@ export default function MerchantActiveCartsScreen() {
     [cartsQuery.data],
   );
 
-  const renderCart = ({ item }: { item: ActiveCart }) => (
-    <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-1.5">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-headline text-sm text-primary">{formatCurrency(item.subtotal)}</Text>
-        <Text className="font-headline text-sm text-on-surface">
-          {item.customer?.name ?? 'عميل'}
-        </Text>
+  const renderCart = ({ item }: { item: ActiveCart }) => {
+    const isExpanded = expandedCartId === item.id;
+    const customer = item.customer;
+    const addr = customer?.default_address ?? null;
+    const addressText = addr
+      ? [addr.area, addr.street, addr.landmark].filter(Boolean).join(' - ')
+      : null;
+
+    return (
+      <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card overflow-hidden">
+        <Pressable
+          onPress={() => setExpandedCartId(isExpanded ? null : item.id)}
+          className="p-4 gap-1.5"
+        >
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2">
+              {isExpanded ? (
+                <ChevronUp size={18} color={palette.primary} />
+              ) : (
+                <ChevronDown size={18} color={palette.onSurfaceSubtle} />
+              )}
+              <Text className="font-headline text-sm text-primary">
+                {formatCurrency(item.subtotal)}
+              </Text>
+            </View>
+            <Text className="font-headline text-sm text-on-surface">
+              {customer?.name ?? 'عميل'}
+            </Text>
+          </View>
+          <Text className="font-body text-xs text-on-surface-muted text-right">
+            {customer?.phone ? `${customer.phone} • ` : ''}
+            {formatNumber(item.items_count)} منتج في السلة
+          </Text>
+          {item.last_activity_at ? (
+            <Text className="font-body text-[11px] text-on-surface-subtle text-right">
+              آخر تحديث: {formatDateTime(item.last_activity_at)}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        {isExpanded ? (
+          <View className="border-t border-outline-subtle bg-surface p-3.5 gap-3">
+            {item.items && item.items.length > 0 ? (
+              <View className="gap-2">
+                {item.items.map((entry) => (
+                  <OrderOrCartItemCard
+                    key={entry.id}
+                    name={entry.name}
+                    variantLabel={entry.variant_label}
+                    imageUrl={entry.image_url}
+                    quantity={entry.quantity}
+                    unitPrice={entry.unit_price}
+                    lineTotal={entry.line_total}
+                  />
+                ))}
+              </View>
+            ) : (
+              <Text className="font-body text-xs text-on-surface-subtle text-right">
+                لا توجد تفاصيل منتجات محفوظة.
+              </Text>
+            )}
+
+            {addressText ? (
+              <View className="flex-row items-center justify-end gap-1.5 pt-1">
+                <Text className="font-body text-xs text-on-surface-muted text-right flex-1">
+                  {addressText}
+                </Text>
+                <MapPin size={14} color={palette.primary} />
+              </View>
+            ) : null}
+
+            <CustomerContactActions
+              phone={customer?.phone}
+              latitude={addr?.latitude ?? null}
+              longitude={addr?.longitude ?? null}
+              addressText={addressText}
+            />
+
+            {customer?.id ? (
+              <AppButton
+                label="عرض بروفايل العميل"
+                size="sm"
+                variant="outline"
+                icon={<User size={14} color={palette.primary} />}
+                onPress={() => router.push(`/(merchant)/customer/${customer.id}`)}
+                fullWidth
+              />
+            ) : null}
+          </View>
+        ) : null}
       </View>
-      <Text className="font-body text-xs text-on-surface-muted text-right">
-        {item.customer?.phone ? `${item.customer.phone} • ` : ''}
-        {formatNumber(item.items_count)} منتج في السلة
-      </Text>
-      {item.last_activity_at ? (
-        <Text className="font-body text-[11px] text-on-surface-subtle text-right">
-          آخر تحديث: {formatDateTime(item.last_activity_at)}
-        </Text>
-      ) : null}
-    </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
       <ScreenHeader
         title="السلال النشطة"
-        subtitle="العملاء الذين لديهم منتجات في السلة حالياً"
+        subtitle="اضغط على أي سلة لعرض منتجاتها والتواصل مع العميل"
         onBack={() =>
           router.canGoBack() ? router.back() : router.replace('/(merchant)/(tabs)/more')
         }

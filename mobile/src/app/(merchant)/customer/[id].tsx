@@ -15,6 +15,10 @@ import {
   fetchMerchantCustomerDetailApi,
   fetchMerchantCustomerOrdersApi,
 } from '@/api/managementApi';
+import {
+  CustomerContactActions,
+  OrderOrCartItemCard,
+} from '@/components/management/CustomerActionRow';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
@@ -63,6 +67,12 @@ export default function MerchantCustomerDetailScreen() {
   );
 
   const detail = detailQuery.data;
+  const primaryAddress = detail?.addresses?.[0] ?? null;
+  const addressText = primaryAddress
+    ? [primaryAddress.area, primaryAddress.street, primaryAddress.landmark]
+        .filter(Boolean)
+        .join(' - ')
+    : null;
 
   const renderOrder = ({ item }: { item: OrderSummary }) => {
     const st = ORDER_STATUS_DISPLAY[item.status];
@@ -100,14 +110,11 @@ export default function MerchantCustomerDetailScreen() {
         </Pressable>
 
         {isExpanded ? (
-          <View className="border-t border-outline-subtle bg-surface p-3.5 gap-2.5">
+          <View className="border-t border-outline-subtle bg-surface p-3.5 gap-3">
             {item.shipping_address ? (
               <View className="flex-row items-center justify-end gap-1.5">
                 <Text className="font-body text-xs text-on-surface-muted text-right flex-1">
-                  {[
-                    item.shipping_address.area,
-                    item.shipping_address.street,
-                  ]
+                  {[item.shipping_address.area, item.shipping_address.street]
                     .filter(Boolean)
                     .join(' - ')}
                 </Text>
@@ -122,21 +129,22 @@ export default function MerchantCustomerDetailScreen() {
             ) : null}
 
             {item.items && item.items.length > 0 ? (
-              <View className="gap-1.5 border-t border-outline-subtle pt-2">
+              <View className="gap-2">
                 {item.items.map((entry) => (
-                  <View key={entry.id} className="flex-row items-center justify-between gap-2">
-                    <Text className="font-headline text-xs text-primary">
-                      {formatCurrency(entry.line_total)}
-                    </Text>
-                    <Text className="font-body text-xs text-on-surface text-right flex-1">
-                      {entry.name} × {formatNumber(entry.quantity)}
-                    </Text>
-                  </View>
+                  <OrderOrCartItemCard
+                    key={entry.id}
+                    name={entry.name}
+                    variantLabel={entry.variant_label}
+                    imageUrl={entry.image_url}
+                    quantity={entry.quantity}
+                    unitPrice={entry.unit_price}
+                    lineTotal={entry.line_total}
+                  />
                 ))}
               </View>
             ) : null}
 
-            <View className="border-t border-outline-subtle pt-2 gap-1">
+            <View className="border-t border-outline-subtle pt-2.5 gap-1">
               <View className="flex-row items-center justify-between">
                 <Text className="font-body text-xs text-on-surface">
                   {formatCurrency(item.subtotal)}
@@ -165,14 +173,16 @@ export default function MerchantCustomerDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-surface" edges={['bottom']}>
       <ScreenHeader
-        title={detail ? detail.customer.name : 'سجل طلبات العميل'}
-        subtitle="اضغط على أي طلب لعرض تفاصيله"
-        onBack={() => router.back()}
+        title={detail ? `بروفايل ${detail.customer.name}` : 'بروفايل العميل'}
+        subtitle="بيانات التواصل والموقع وسجل الطلبات"
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(merchant)/customers')
+        }
       />
 
       {detailQuery.isLoading ? (
         <View className="p-4 gap-3">
-          <SkeletonBox className="h-28 rounded-xl" />
+          <SkeletonBox className="h-36 rounded-xl" />
           <SkeletonBox className="h-28 rounded-xl" />
         </View>
       ) : detailQuery.isError || !detail ? (
@@ -206,7 +216,7 @@ export default function MerchantCustomerDetailScreen() {
           }
           ListHeaderComponent={
             <View className="gap-3 mb-4">
-              <View className="rounded-xl border border-outline-subtle bg-surface-card p-4 gap-2">
+              <View className="rounded-xl border border-outline-subtle bg-surface-card p-4 gap-3">
                 <View className="flex-row items-center justify-between">
                   <AppBadge
                     label={detail.customer.status === 'active' ? 'نشط' : 'موقوف'}
@@ -216,6 +226,7 @@ export default function MerchantCustomerDetailScreen() {
                     {detail.customer.name}
                   </Text>
                 </View>
+
                 {detail.customer.phone ? (
                   <View className="flex-row items-center justify-end gap-1.5">
                     <Text className="font-body text-xs text-on-surface-muted">
@@ -224,19 +235,28 @@ export default function MerchantCustomerDetailScreen() {
                     <Phone size={14} color={palette.primary} />
                   </View>
                 ) : null}
-                {detail.addresses[0] ? (
+
+                {addressText ? (
                   <View className="flex-row items-center justify-end gap-1.5">
-                    <Text className="font-body text-xs text-on-surface-muted text-right">
-                      {[detail.addresses[0].area, detail.addresses[0].street]
-                        .filter(Boolean)
-                        .join(' - ')}
+                    <Text className="font-body text-xs text-on-surface-muted text-right flex-1">
+                      {addressText}
                     </Text>
                     <MapPin size={14} color={palette.primary} />
                   </View>
                 ) : null}
+
                 <Text className="font-headline text-sm text-primary text-right">
-                  إجمالي الإنفاق: {formatCurrency(detail.customer.total_spent)}
+                  إجمالي الإنفاق: {formatCurrency(detail.customer.total_spent)} •{' '}
+                  {formatNumber(detail.customer.orders_count)} طلب
                 </Text>
+
+                {/* Phone, WhatsApp, and Google Maps Quick Actions */}
+                <CustomerContactActions
+                  phone={detail.customer.phone}
+                  latitude={primaryAddress?.latitude ?? null}
+                  longitude={primaryAddress?.longitude ?? null}
+                  addressText={addressText}
+                />
               </View>
 
               <Text className="font-headline text-sm text-on-surface text-right">

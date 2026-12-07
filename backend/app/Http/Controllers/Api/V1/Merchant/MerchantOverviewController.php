@@ -28,13 +28,21 @@ class MerchantOverviewController extends Controller
             ->where('status', '!=', OrderStatus::Cancelled)
             ->sum('total');
 
+        $today = Carbon::today();
+
         $todaySales = (float) Order::query()
-            ->whereDate('placed_at', Carbon::today())
+            ->whereDate('placed_at', $today)
+            ->where('status', '!=', OrderStatus::Cancelled)
+            ->sum('total');
+
+        $monthSales = (float) Order::query()
+            ->whereYear('placed_at', $today->year)
+            ->whereMonth('placed_at', $today->month)
             ->where('status', '!=', OrderStatus::Cancelled)
             ->sum('total');
 
         $ordersTodayCount = Order::query()
-            ->whereDate('placed_at', Carbon::today())
+            ->whereDate('placed_at', $today)
             ->count();
 
         $activeOrdersCount = Order::query()
@@ -128,6 +136,7 @@ class MerchantOverviewController extends Controller
                 'kpis' => [
                     'total_revenue' => $totalRevenue,
                     'today_sales' => $todaySales,
+                    'month_sales' => $monthSales,
                     'orders_today_count' => $ordersTodayCount,
                     'active_orders_count' => $activeOrdersCount,
                     'pending_orders_count' => $pendingOrdersCount,

@@ -190,6 +190,7 @@ export default function MerchantProductsScreen() {
         <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-outline-subtle bg-ice-surface">
           <AppImage
             uri={item.images[0]?.thumb_url ?? item.images[0]?.url}
+            fallbackToStoreLogo
             fallback={<Package size={20} color={palette.primary} />}
           />
         </View>

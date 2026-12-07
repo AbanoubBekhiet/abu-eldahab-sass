@@ -221,6 +221,7 @@ it('exposes merchant today sales kpis and paginated customer orders with items',
     $this->getJson('/api/v1/merchant/overview')
         ->assertOk()
         ->assertJsonPath('data.kpis.today_sales', 170)
+        ->assertJsonPath('data.kpis.month_sales', 170)
         ->assertJsonPath('data.kpis.orders_today_count', 1);
 
     $this->getJson("/api/v1/merchant/customers/{$customer->id}/orders?per_page=10")

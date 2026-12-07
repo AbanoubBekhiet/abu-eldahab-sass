@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useRouter } from 'expo-router';
 import { Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchMerchantCustomersApi, updateMerchantCustomerStatusApi } from '@/api/managementApi';
 import { AppBadge } from '@/components/ui/AppBadge';
@@ -59,7 +59,10 @@ export default function MerchantCustomersScreen() {
 
   const renderCustomer = ({ item }: { item: CustomerListItem }) => (
     <View className="mb-3 rounded-xl border border-outline-subtle bg-surface-card p-4 gap-2.5">
-      <View className="flex-row items-center justify-between gap-2">
+      <Pressable
+        onPress={() => router.push(`/(merchant)/customer/${item.id}`)}
+        className="flex-row items-center justify-between gap-2"
+      >
         <AppBadge
           label={item.status === 'active' ? 'نشط' : 'موقوف'}
           tone={item.status === 'active' ? 'success' : 'danger'}
@@ -70,7 +73,7 @@ export default function MerchantCustomersScreen() {
             {item.phone || item.email || '—'}
           </Text>
         </View>
-      </View>
+      </Pressable>
 
       <View className="flex-row items-center justify-between border-t border-outline-subtle pt-2.5 gap-2">
         <View className="flex-row gap-2">
@@ -87,7 +90,7 @@ export default function MerchantCustomersScreen() {
             }
           />
           <AppButton
-            label="سجل الطلبات"
+            label="بروفايل العميل"
             size="sm"
             variant="secondary"
             onPress={() => router.push(`/(merchant)/customer/${item.id}`)}

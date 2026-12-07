@@ -148,6 +148,8 @@ export interface CustomerAddress {
   area: string;
   street: string;
   landmark?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   notes: string | null;
   is_default: boolean;
 }
@@ -159,6 +161,7 @@ export interface OrderItemSummary {
   name: string;
   variant_label: string | null;
   sku: string | null;
+  image_url?: string | null;
   unit_price: number;
   quantity: number;
   line_total: number;
@@ -251,6 +254,15 @@ export interface CustomerListItem {
   email: string | null;
   status: UserStatus;
   default_area?: string | null;
+  default_address?: {
+    id?: number;
+    label?: string | null;
+    area?: string | null;
+    street?: string | null;
+    landmark?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+  } | null;
   orders_count: number;
   total_spent: number;
   created_at: string | null;
@@ -287,6 +299,13 @@ export interface ActiveCart {
     name: string;
     phone: string | null;
     email: string | null;
+    default_address?: {
+      area?: string | null;
+      street?: string | null;
+      landmark?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+    } | null;
   } | null;
   items?: ActiveCartItemEntry[];
 }
@@ -366,6 +385,7 @@ export interface MerchantOverviewData {
   kpis: {
     total_revenue: number;
     today_sales: number;
+    month_sales: number;
     orders_today_count: number;
     active_orders_count: number;
     pending_orders_count: number;

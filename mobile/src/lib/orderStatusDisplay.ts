@@ -35,3 +35,22 @@ export const ORDER_STATUS_DISPLAY: Record<
     textClassName: 'text-rose-800',
   },
 };
+
+export const ORDER_STATUS_OPTIONS: {
+  value: OrderStatus;
+  label: string;
+  badgeClassName: string;
+  textClassName: string;
+}[] = (
+  ['pending', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled'] as const
+).map((status) => ({
+  value: status,
+  ...ORDER_STATUS_DISPLAY[status],
+}));
+
+export const ORDER_STATUS_FILTER_OPTIONS: {
+  value: OrderStatus | 'all';
+  label: string;
+  badgeClassName?: string;
+  textClassName?: string;
+}[] = [{ value: 'all', label: 'كل الحالات' }, ...ORDER_STATUS_OPTIONS];

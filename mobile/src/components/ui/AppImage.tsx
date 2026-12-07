@@ -23,7 +23,12 @@ export function AppImage({
 }: AppImageProps) {
   const [failedUris, setFailedUris] = useState<string[]>([]);
   const tenantLogo = useSessionStore(
-    (s) => s.tenantConfig?.logo_thumb_url ?? s.tenantConfig?.logo_url ?? null,
+    (s) =>
+      s.user?.tenant?.logo_thumb_url ??
+      s.user?.tenant?.logo_url ??
+      s.tenantConfig?.logo_thumb_url ??
+      s.tenantConfig?.logo_url ??
+      null,
   );
 
   const primaryResolved = resolveMediaUrl(uri);

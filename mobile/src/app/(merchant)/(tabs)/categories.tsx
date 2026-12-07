@@ -20,6 +20,7 @@ import {
 import { DARK_MODAL_BACKDROP_STYLE } from '@/components/management/ManagementShared';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
+import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
 import { ConfirmDialog, EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
@@ -175,8 +176,12 @@ export default function MerchantCategoriesScreen() {
                     tone={cat.is_active ? 'success' : 'neutral'}
                   />
                 </View>
-                <View className="h-11 w-11 items-center justify-center rounded-xl bg-ice-surface">
-                  <FolderTree size={20} color={palette.primary} />
+                <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-outline-subtle bg-ice-surface">
+                  <AppImage
+                    uri={cat.image_thumb_url ?? cat.image_url}
+                    fallbackToStoreLogo
+                    fallback={<FolderTree size={20} color={palette.primary} />}
+                  />
                 </View>
               </View>
             </View>

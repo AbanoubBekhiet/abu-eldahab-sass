@@ -15,7 +15,11 @@ class MerchantCartController extends Controller
     public function index(Request $request): JsonResponse
     {
         $carts = Cart::query()
-            ->with(['user', 'items.product.media', 'items.variant'])
+            ->with([
+                'user.addresses' => fn ($q) => $q->where('is_default', true),
+                'items.product.media',
+                'items.variant',
+            ])
             ->where('status', CartStatus::Active)
             ->where('items_count', '>', 0)
             ->latest('last_activity_at')

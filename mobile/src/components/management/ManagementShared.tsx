@@ -37,13 +37,15 @@ export function KpiCard({
   label,
   value,
   sublabel,
+  onPress,
 }: {
   label: string;
   value: string;
   sublabel?: string;
+  onPress?: () => void;
 }) {
-  return (
-    <View className="w-[48%] rounded-xl border border-outline-subtle bg-surface-card p-3.5 gap-1">
+  const content = (
+    <>
       <Text className="font-body text-xs text-on-surface-subtle text-right" numberOfLines={1}>
         {label}
       </Text>
@@ -53,6 +55,25 @@ export function KpiCard({
           {sublabel}
         </Text>
       ) : null}
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        className="w-[48%] rounded-xl border border-outline-subtle bg-surface-card p-3.5 gap-1"
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View className="w-[48%] rounded-xl border border-outline-subtle bg-surface-card p-3.5 gap-1">
+      {content}
     </View>
   );
 }

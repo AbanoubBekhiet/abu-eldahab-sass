@@ -72,7 +72,7 @@ class MerchantOrderController extends Controller
         Gate::authorize('view', $order);
 
         return response()->json([
-            'data' => new OrderResource($order->load(['items', 'statusHistories.changedBy'])),
+            'data' => new OrderResource($order->load(['items.product.media', 'statusHistories.changedBy'])),
         ]);
     }
 

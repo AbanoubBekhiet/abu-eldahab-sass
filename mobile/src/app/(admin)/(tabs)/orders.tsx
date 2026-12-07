@@ -4,21 +4,24 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchAdminOrdersApi } from '@/api/managementApi';
-import { FilterChipStrip } from '@/components/management/ManagementShared';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppInput } from '@/components/ui/AppInput';
+import { DropdownSelect } from '@/components/ui/DropdownSelect';
 import { EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
-import { ORDER_STATUS_DISPLAY } from '@/lib/orderStatusDisplay';
+import {
+  ORDER_STATUS_DISPLAY,
+  ORDER_STATUS_FILTER_OPTIONS,
+} from '@/lib/orderStatusDisplay';
 import { queryKeys } from '@/lib/queryKeys';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
-import type { OrderSummary } from '@/types/storefront';
+import type { OrderStatus, OrderSummary } from '@/types/storefront';
 
 export default function AdminOrdersScreen() {
   const palette = useBrandTheme();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
 
   const queryParams = useMemo(
     () => ({
@@ -83,17 +86,11 @@ export default function AdminOrdersScreen() {
           onChangeText={setSearch}
           leadingIcon={<Search size={18} color={palette.onSurfaceSubtle} />}
         />
-        <FilterChipStrip
-          selected={statusFilter}
+        <DropdownSelect
+          title="تصفية حسب حالة الطلب"
+          value={statusFilter}
+          options={ORDER_STATUS_FILTER_OPTIONS}
           onSelect={setStatusFilter}
-          items={[
-            { value: 'all', label: 'الكل' },
-            { value: 'pending', label: 'قيد الانتظار' },
-            { value: 'confirmed', label: 'مؤكد' },
-            { value: 'preparing', label: 'تجهيز' },
-            { value: 'delivered', label: 'تم التوصيل' },
-            { value: 'cancelled', label: 'ملغي' },
-          ]}
         />
       </View>
 

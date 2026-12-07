@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { extractErrorMessage } from '@/lib/api';
+import {
+  buildGoogleMapsUrl,
+  buildTelUrl,
+  buildWhatsAppUrl,
+} from '@/lib/contactActions';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import {
   addressSchema,
@@ -281,5 +286,18 @@ describe('Storefront Arabic Zod schemas', () => {
     });
     expect(useSessionStore.getState().token).toBe('admin-tok-1');
     expect(useSessionStore.getState().originalAdminToken).toBeNull();
+  });
+
+  it('builds valid tel, WhatsApp, and Google Maps contact URLs and avoids NaN formatting', () => {
+    expect(formatNumber(undefined)).toBe('0');
+    expect(formatCurrency(Number.NaN)).toBe('0 ج.م');
+    expect(buildTelUrl('+20 100 123 4567')).toBe('tel:+201001234567');
+    expect(buildWhatsAppUrl('01001234567')).toBe('https://wa.me/201001234567');
+    expect(buildGoogleMapsUrl({ latitude: 31.2156, longitude: 29.9553 })).toBe(
+      'https://www.google.com/maps/search/?api=1&query=31.2156,29.9553',
+    );
+    expect(buildGoogleMapsUrl({ addressText: 'سموحة الإسكندرية' })).toContain(
+      'https://www.google.com/maps/search/?api=1&query=',
+    );
   });
 });

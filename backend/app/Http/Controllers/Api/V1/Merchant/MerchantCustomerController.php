@@ -82,7 +82,7 @@ class MerchantCustomerController extends Controller
 
         $orders = Order::query()
             ->where('user_id', $customer->id)
-            ->with(['items', 'statusHistories.changedBy:id,name'])
+            ->with(['items.product.media', 'statusHistories.changedBy:id,name'])
             ->withCount('items')
             ->latest('placed_at')
             ->paginate($request->integer('per_page', 10));
