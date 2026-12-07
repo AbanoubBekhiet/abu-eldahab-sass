@@ -28,6 +28,8 @@ class UpdateSettingsRequest extends FormRequest
             'email' => ['sometimes', 'email', 'max:191'],
             'address' => ['sometimes', 'string', 'max:500'],
             'delivery_area' => ['nullable', 'string', 'max:255'],
+            'delivery_areas' => ['nullable', 'array', 'max:100'],
+            'delivery_areas.*' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:2000'],
             'currency' => ['sometimes', 'string', 'max:8'],
             'delivery_fee' => ['sometimes', 'numeric', 'min:0', 'max:10000'],

@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\AuthUserResource;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantContext;
@@ -38,6 +39,13 @@ class AuthController extends Controller
 
         if (! $user->isActive()) {
             return response()->json(['message' => 'Your account is suspended.'], 403);
+        }
+
+        if (! $user->isSuperAdmin() && (bool) PlatformSetting::getValue('maintenance_mode', false)) {
+            return response()->json([
+                'message' => 'المنصة في وضع الصيانة حالياً، يرجى المحاولة لاحقاً.',
+                'code' => 'MAINTENANCE_MODE',
+            ], 503);
         }
 
         if ($user->tenant_id !== null) {
@@ -79,6 +87,13 @@ class AuthController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+
+        if (! $user->isSuperAdmin() && (bool) PlatformSetting::getValue('maintenance_mode', false)) {
+            return response()->json([
+                'message' => 'المنصة في وضع الصيانة حالياً، يرجى المحاولة لاحقاً.',
+                'code' => 'MAINTENANCE_MODE',
+            ], 503);
+        }
 
         if ($user->isSuperAdmin()) {
             $impersonatedId = $this->resolveImpersonatedTenantId($request, $user);

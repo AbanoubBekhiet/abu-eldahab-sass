@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  Banknote,
   BarChart3,
   Bell,
   FolderTree,
@@ -45,6 +46,7 @@ interface NavItem {
 const SUPER_ADMIN_NAV: NavItem[] = [
   { to: '/admin', labelKey: 'nav.adminOverview', icon: BarChart3, end: true },
   { to: '/admin/tenants', labelKey: 'nav.adminTenants', icon: Store },
+  { to: '/admin/rent-payments', labelKey: 'nav.adminRentPayments', icon: Banknote },
   { to: '/admin/orders', labelKey: 'nav.adminOrders', icon: ReceiptText },
   { to: '/admin/active-carts', labelKey: 'nav.adminActiveCarts', icon: ShoppingCart },
   { to: '/admin/audit-logs', labelKey: 'nav.adminAuditLogs', icon: Activity },

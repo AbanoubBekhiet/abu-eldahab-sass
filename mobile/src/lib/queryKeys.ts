@@ -20,6 +20,8 @@ export const queryKeys = {
     overview: ['admin', 'overview'] as const,
     tenants: (params?: Record<string, unknown>) => ['admin', 'tenants', params] as const,
     tenant: (id: number | string) => ['admin', 'tenant', id] as const,
+    rentPayments: (params?: Record<string, unknown>) =>
+      ['admin', 'rent-payments', params] as const,
     orders: (params?: Record<string, unknown>) => ['admin', 'orders', params] as const,
     order: (id: number | string) => ['admin', 'order', id] as const,
     activeCarts: (params?: Record<string, unknown>) => ['admin', 'active-carts', params] as const,

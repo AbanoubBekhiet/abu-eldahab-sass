@@ -84,6 +84,7 @@ export const ar = {
     merchantOnboarding: 'إعداد التطبيق الأولي',
     adminOverview: 'التحليلات العامة',
     adminTenants: 'إدارة التجار',
+    adminRentPayments: 'اشتراكات التجار',
     adminOrders: 'طلبات المنصة (قراءة فقط)',
     adminActiveCarts: 'السلات النشطة (قراءة فقط)',
     adminAuditLogs: 'سجل التدقيق',

@@ -9,6 +9,7 @@ import {
   fetchMerchantSettingsApi,
   updateMerchantSettingsApi,
 } from '@/api/managementApi';
+import { DeliveryAreasEditor } from '@/components/management/DeliveryAreasEditor';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -39,6 +40,7 @@ function MerchantSettingsForm({
   const [email, setEmail] = useState(initialSettings.contact.email ?? '');
   const [address, setAddress] = useState(initialSettings.contact.address ?? '');
   const [deliveryArea, setDeliveryArea] = useState(initialSettings.contact.delivery_area ?? '');
+  const [deliveryAreas, setDeliveryAreas] = useState<string[]>(initialSettings.delivery_areas ?? []);
   const [deliveryFee, setDeliveryFee] = useState(String(initialSettings.delivery_fee));
   const [freeThreshold, setFreeThreshold] = useState(
     initialSettings.free_delivery_threshold !== null
@@ -59,6 +61,7 @@ function MerchantSettingsForm({
         email: email.trim(),
         address: address.trim(),
         delivery_area: deliveryArea.trim() || null,
+        delivery_areas: deliveryAreas,
         delivery_fee: Math.max(0, Number(deliveryFee) || 0),
         free_delivery_threshold: freeThreshold.trim() ? Number(freeThreshold) : null,
       }),
@@ -96,7 +99,8 @@ function MerchantSettingsForm({
         onChangeText={setEmail}
       />
       <AppInput label="العنوان *" value={address} onChangeText={setAddress} />
-      <AppInput label="منطقة التوصيل" value={deliveryArea} onChangeText={setDeliveryArea} />
+      <AppInput label="وصف نطاق التوصيل" value={deliveryArea} onChangeText={setDeliveryArea} />
+      <DeliveryAreasEditor areas={deliveryAreas} onChange={setDeliveryAreas} />
       <View className="flex-row gap-2.5">
         <View className="flex-1">
           <AppInput

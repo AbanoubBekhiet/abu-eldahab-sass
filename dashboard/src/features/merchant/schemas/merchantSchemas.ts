@@ -25,6 +25,7 @@ export const onboardingSchema = z.object({
   whatsapp: z.string().trim().max(30, 'رقم الواتساب طويل جداً').optional().or(z.literal('')),
   email: z.string().trim().email('يرجى إدخال بريد إلكتروني صحيح').max(191),
   address: z.string().trim().min(5, 'عنوان المتجر مطلوب').max(500, 'العنوان طويل جداً'),
+  delivery_areas: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
   social_links: z
     .object({
       facebook: optionalUrl,

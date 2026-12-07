@@ -60,6 +60,9 @@ export async function submitOnboardingApi(
     if (values.whatsapp) fd.append('whatsapp', values.whatsapp);
     fd.append('email', values.email);
     fd.append('address', values.address);
+    for (const area of values.delivery_areas ?? []) {
+      fd.append('delivery_areas[]', area);
+    }
     if (socialLinks) {
       for (const [key, val] of Object.entries(socialLinks)) {
         if (val) fd.append(`social_links[${key}]`, val);
@@ -85,6 +88,7 @@ export async function submitOnboardingApi(
       whatsapp: values.whatsapp || null,
       email: values.email,
       address: values.address,
+      delivery_areas: values.delivery_areas ?? [],
       social_links: socialLinks ?? null,
     },
   });
@@ -109,6 +113,7 @@ export async function updateMerchantSettingsApi(values: SettingsFormValues): Pro
       email: values.email,
       address: values.address,
       delivery_area: values.delivery_area || null,
+      delivery_areas: values.delivery_areas ?? [],
       description: values.description || null,
       delivery_fee: values.delivery_fee,
       free_delivery_threshold: values.free_delivery_threshold,

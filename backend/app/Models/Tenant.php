@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TenantStatus;
+use App\Services\TenantContext;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,7 @@ class Tenant extends Model implements HasMedia
         'email',
         'address',
         'delivery_area',
+        'delivery_areas',
         'social_links',
         'description',
         'currency',
@@ -64,6 +66,7 @@ class Tenant extends Model implements HasMedia
     {
         return [
             'status' => TenantStatus::class,
+            'delivery_areas' => 'array',
             'social_links' => 'array',
             'delivery_fee' => 'decimal:2',
             'free_delivery_threshold' => 'decimal:2',
@@ -143,5 +146,53 @@ class Tenant extends Model implements HasMedia
     public function rentPayments(): HasMany
     {
         return $this->hasMany(TenantRentPayment::class);
+    }
+
+    /**
+     * Normalize a list of customer delivery areas into unique, trimmed strings.
+     *
+     * @param  array<int, mixed>|null  $areas
+     * @return list<string>
+     */
+    public static function normalizeDeliveryAreas(?array $areas): array
+    {
+        if (! is_array($areas)) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($areas as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+            $trimmed = trim($item);
+            if ($trimmed !== '' && ! in_array($trimmed, $normalized, true)) {
+                $normalized[] = $trimmed;
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Validation closure enforcing that the selected delivery area matches the active store's list when configured.
+     */
+    public static function deliveryAreaClosure(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $tenant = TenantContext::current()->tenant();
+            if ($tenant === null) {
+                return;
+            }
+
+            $areas = self::normalizeDeliveryAreas($tenant->delivery_areas);
+            if ($areas === []) {
+                return;
+            }
+
+            if (! is_string($value) || ! in_array(trim($value), $areas, true)) {
+                $fail('يرجى اختيار منطقة توصيل متاحة لهذا المتجر.');
+            }
+        };
     }
 }

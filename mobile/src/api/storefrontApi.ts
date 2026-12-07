@@ -235,11 +235,13 @@ export async function fetchAddresses(): Promise<CustomerAddress[]> {
 }
 
 export async function createAddress(payload: {
-  label: string;
+  label?: string;
   city?: string;
   area: string;
   street: string;
   landmark?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   delivery_notes?: string;
 }): Promise<CustomerAddress> {
   const res = await apiRequest<ApiResponse<CustomerAddress>>('/storefront/addresses', {
@@ -252,11 +254,13 @@ export async function createAddress(payload: {
 export async function updateAddress(
   id: number,
   payload: Partial<{
-    label: string;
+    label?: string;
     city?: string;
     area: string;
     street: string;
     landmark?: string;
+    latitude?: number | null;
+    longitude?: number | null;
     delivery_notes?: string;
   }>,
 ): Promise<CustomerAddress> {

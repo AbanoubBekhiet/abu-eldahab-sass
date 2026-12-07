@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Lock, Mail, Phone, Shield, Store, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -23,6 +23,7 @@ type LoginMode = 'customer' | 'management';
 type CustomerKind = 'existing' | 'new';
 
 export default function UnifiedLoginScreen() {
+  const { mode: initialModeParam } = useLocalSearchParams<{ mode?: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const palette = useBrandTheme();
@@ -31,7 +32,9 @@ export default function UnifiedLoginScreen() {
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const showToast = useToastStore((s) => s.showToast);
 
-  const [mode, setMode] = useState<LoginMode>('customer');
+  const [mode, setMode] = useState<LoginMode>(
+    initialModeParam === 'management' ? 'management' : 'customer',
+  );
   const [customerKind, setCustomerKind] = useState<CustomerKind>('existing');
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

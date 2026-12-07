@@ -14,6 +14,7 @@ import { I18nManager, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { MaintenanceView } from '@/components/ui/MaintenanceView';
 import { TenantSuspendedView } from '@/components/ui/TenantSuspendedView';
 import { ToastBanner } from '@/components/ui/ToastBanner';
 import { useSessionSync } from '@/hooks/useSessionSync';
@@ -38,7 +39,9 @@ function AppShell() {
   const pathname = usePathname();
   const user = useSessionStore((s) => s.user);
   const tenantSuspended = useSessionStore((s) => s.tenantSuspended);
+  const maintenanceMode = useSessionStore((s) => s.maintenanceMode);
   const isSuperAdminNotImpersonating = user?.role === 'super_admin' && !user.impersonating;
+  const isMaintenanceBlocked = maintenanceMode.active && !isSuperAdminNotImpersonating;
   const isSuspendedBlocked =
     Boolean(tenantSuspended) &&
     !isSuperAdminNotImpersonating &&
@@ -48,7 +51,9 @@ function AppShell() {
   return (
     <>
       <StatusBar style="dark" />
-      {isSuspendedBlocked ? (
+      {isMaintenanceBlocked ? (
+        <MaintenanceView />
+      ) : isSuspendedBlocked ? (
         <TenantSuspendedView />
       ) : (
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />

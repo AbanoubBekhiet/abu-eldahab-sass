@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Storefront;
 
+use App\Models\Tenant;
 use App\Services\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -38,7 +39,7 @@ class RegisterCustomerRequest extends FormRequest
             'locale' => ['nullable', 'in:ar'],
             // Mandatory single delivery address and GPS/Map coordinates at registration
             'label' => ['nullable', 'string', 'max:60'],
-            'area' => ['required', 'string', 'max:120'],
+            'area' => ['required', 'string', 'max:120', Tenant::deliveryAreaClosure()],
             'street' => ['required', 'string', 'max:255'],
             'landmark' => ['nullable', 'string', 'max:255'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],

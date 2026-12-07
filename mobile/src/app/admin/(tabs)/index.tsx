@@ -71,6 +71,12 @@ export default function AdminOverviewScreen() {
             {/* Quick Links */}
             <View className="flex-row gap-2.5">
               <Pressable
+                onPress={() => router.push('/admin/rent-payments')}
+                className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center justify-center"
+              >
+                <Text className="font-title text-xs text-primary">الاشتراكات</Text>
+              </Pressable>
+              <Pressable
                 onPress={() => router.push('/admin/audit-logs')}
                 className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center justify-center"
               >

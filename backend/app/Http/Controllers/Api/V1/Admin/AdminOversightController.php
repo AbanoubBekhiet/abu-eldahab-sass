@@ -10,7 +10,9 @@ use App\Models\AuditLog;
 use App\Models\Cart;
 use App\Models\Order;
 use App\Models\Scopes\TenantScope;
+use App\Models\Tenant;
 use App\Services\TenantContext;
+use App\Support\MediaUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,6 +40,37 @@ class AdminOversightController extends Controller
                 ->latest('placed_at')
                 ->paginate($request->integer('per_page', 15));
 
+            $todayStart = now()->startOfDay();
+            $monthStart = now()->startOfMonth();
+            $orderCounts = Order::withoutGlobalScope(TenantScope::class)
+                ->selectRaw(
+                    'tenant_id, SUM(CASE WHEN COALESCE(placed_at, created_at) >= ? THEN 1 ELSE 0 END) as today_count, SUM(CASE WHEN COALESCE(placed_at, created_at) >= ? THEN 1 ELSE 0 END) as month_count',
+                    [$todayStart, $monthStart]
+                )
+                ->groupBy('tenant_id')
+                ->get()
+                ->keyBy('tenant_id');
+
+            $storeStats = Tenant::query()
+                ->with('media')
+                ->orderBy('app_name')
+                ->get()
+                ->map(function (Tenant $tenant) use ($orderCounts, $request): array {
+                    $row = $orderCounts->get($tenant->id);
+                    $logo = $tenant->getFirstMedia('logo');
+
+                    return [
+                        'tenant_id' => $tenant->id,
+                        'app_name' => $tenant->app_name,
+                        'logo_thumb_url' => MediaUrl::fromMedia($logo, $request, 'thumb'),
+                        'today_orders_count' => (int) ($row->today_count ?? 0),
+                        'month_orders_count' => (int) ($row->month_count ?? 0),
+                    ];
+                })
+                ->sortByDesc('month_orders_count')
+                ->values()
+                ->all();
+
             return response()->json([
                 'data' => OrderResource::collection($orders),
                 'meta' => [
@@ -45,6 +78,7 @@ class AdminOversightController extends Controller
                     'last_page' => $orders->lastPage(),
                     'per_page' => $orders->perPage(),
                     'total' => $orders->total(),
+                    'store_stats' => $storeStats,
                 ],
             ]);
         });
@@ -74,6 +108,31 @@ class AdminOversightController extends Controller
                 ->latest('last_activity_at')
                 ->paginate($request->integer('per_page', 15));
 
+            $cartCounts = Cart::withoutGlobalScope(TenantScope::class)
+                ->where('status', 'active')
+                ->where('items_count', '>', 0)
+                ->selectRaw('tenant_id, COUNT(*) as active_carts_count')
+                ->groupBy('tenant_id')
+                ->pluck('active_carts_count', 'tenant_id');
+
+            $storeStats = Tenant::query()
+                ->with('media')
+                ->orderBy('app_name')
+                ->get()
+                ->map(function (Tenant $tenant) use ($cartCounts, $request): array {
+                    $logo = $tenant->getFirstMedia('logo');
+
+                    return [
+                        'tenant_id' => $tenant->id,
+                        'app_name' => $tenant->app_name,
+                        'logo_thumb_url' => MediaUrl::fromMedia($logo, $request, 'thumb'),
+                        'active_carts_count' => (int) ($cartCounts->get($tenant->id) ?? 0),
+                    ];
+                })
+                ->sortByDesc('active_carts_count')
+                ->values()
+                ->all();
+
             return response()->json([
                 'data' => CartResource::collection($carts),
                 'meta' => [
@@ -81,6 +140,7 @@ class AdminOversightController extends Controller
                     'last_page' => $carts->lastPage(),
                     'per_page' => $carts->perPage(),
                     'total' => $carts->total(),
+                    'store_stats' => $storeStats,
                 ],
             ]);
         });

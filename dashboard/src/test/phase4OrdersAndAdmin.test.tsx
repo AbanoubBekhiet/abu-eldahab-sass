@@ -3,10 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MaintenanceScreen } from '@/components/ui/MaintenanceScreen';
+import { AdminActiveCartsPage } from '@/features/admin/pages/AdminActiveCartsPage';
 import { AdminOrdersPage } from '@/features/admin/pages/AdminOrdersPage';
+import { AdminRentPaymentsPage } from '@/features/admin/pages/AdminRentPaymentsPage';
 import { AdminSettingsPage } from '@/features/admin/pages/AdminSettingsPage';
 import { AdminTenantProfilePage } from '@/features/admin/pages/AdminTenantProfilePage';
 import { AdminTenantsPage } from '@/features/admin/pages/AdminTenantsPage';
+import { DeliveryAreasInput } from '@/features/merchant/components/DeliveryAreasInput';
 import { MerchantActiveCartsPage } from '@/features/merchant/pages/MerchantActiveCartsPage';
 import { MerchantOrdersPage } from '@/features/merchant/pages/MerchantOrdersPage';
 import { queryKeys } from '@/lib/queryKeys';
@@ -548,5 +552,136 @@ describe('Phase 4 Merchant Orders, Carts & Super Admin Oversight', () => {
     expect(screen.queryByLabelText('اسم المنصة')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('العملة الافتراضية')).not.toBeInTheDocument();
     expect(screen.getByLabelText('بريد الدعم الفني')).toBeInTheDocument();
+  });
+
+  it('renders AdminRentPaymentsPage with monthly summary and store payment status', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/admin/rent-payments')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                tenant_id: 2,
+                slug: 'alkhair',
+                app_name: 'متجر الخير',
+                status: 'active',
+                logo_url: null,
+                logo_thumb_url: null,
+                phone: '+201004829130',
+                email: 'merchant@alkhair.eg',
+                billing_month: '2026-12',
+                is_paid: true,
+                amount: 1500,
+                paid_at: '2026-12-02T10:00:00Z',
+                note: 'تحويل بنكي',
+                updated_at: null,
+              },
+            ],
+            meta: {
+              current_page: 1,
+              last_page: 1,
+              per_page: 20,
+              total: 1,
+              billing_month: '2026-12',
+              summary: {
+                total_tenants: 1,
+                paid_count: 1,
+                unpaid_count: 0,
+                total_collected: 1500,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: superAdminUser }), { status: 200 });
+    });
+
+    renderPage(<AdminRentPaymentsPage />, superAdminUser);
+
+    expect(await screen.findByText('متجر الخير')).toBeInTheDocument();
+    expect(screen.getByText('تم السداد')).toBeInTheDocument();
+    expect(screen.getByText('مدفوع')).toBeInTheDocument();
+  });
+
+  it('shows per-store oversight statistics on AdminOrdersPage and AdminActiveCartsPage', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/admin/orders')) {
+        return new Response(
+          JSON.stringify({
+            data: [],
+            meta: {
+              current_page: 1,
+              last_page: 1,
+              per_page: 15,
+              total: 0,
+              store_stats: [
+                {
+                  tenant_id: 2,
+                  app_name: 'سوبر ماركت الخير',
+                  logo_thumb_url: null,
+                  today_orders_count: 4,
+                  month_orders_count: 19,
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/admin/active-carts')) {
+        return new Response(
+          JSON.stringify({
+            data: [],
+            meta: {
+              current_page: 1,
+              last_page: 1,
+              per_page: 15,
+              total: 0,
+              store_stats: [
+                {
+                  tenant_id: 3,
+                  app_name: 'أسواق النيل',
+                  logo_thumb_url: null,
+                  active_carts_count: 7,
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/admin/tenants')) {
+        return new Response(JSON.stringify({ data: [], meta: { total: 0 } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: superAdminUser }), { status: 200 });
+    });
+
+    renderPage(<AdminOrdersPage />, superAdminUser);
+    expect(
+      await screen.findByText('إحصائية الطلبات لكل متجر (اليوم / هذا الشهر)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('سوبر ماركت الخير')).toBeInTheDocument();
+
+    renderPage(<AdminActiveCartsPage />, superAdminUser);
+    expect(await screen.findByText('إحصائية السلات النشطة لكل متجر')).toBeInTheDocument();
+    expect(screen.getByText('أسواق النيل')).toBeInTheDocument();
+  });
+
+  it('adds and removes delivery areas in DeliveryAreasInput and renders MaintenanceScreen actions', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<DeliveryAreasInput value={['سموحة']} onChange={onChange} />);
+
+    await user.type(screen.getByPlaceholderText('مثال: سموحة، المعادي، مدينة نصر...'), 'رشدي');
+    await user.click(screen.getByRole('button', { name: 'إضافة منطقة' }));
+    expect(onChange).toHaveBeenCalledWith(['سموحة', 'رشدي']);
+
+    const onCleared = vi.fn();
+    render(<MaintenanceScreen message="جاري التحديث" onCleared={onCleared} />);
+    expect(screen.getByText('المنصة في وضع الصيانة حالياً')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'إعادة التحقق من الخدمة' })).toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\TenantConfigCache;
 use App\Services\TenantContext;
+use App\Support\MediaUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -262,6 +263,91 @@ class AdminTenantController extends Controller
                 'tenant' => new TenantResource($tenant),
             ],
         ]);
+    }
+
+    public function rentPaymentsOverview(Request $request): JsonResponse
+    {
+        return TenantContext::current()->withoutTenantScope(function () use ($request): JsonResponse {
+            $requestedMonth = $request->string('billing_month')->toString();
+            $billingMonth = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $requestedMonth) === 1
+                ? $requestedMonth
+                : now()->format('Y-m');
+
+            $status = $request->string('status', 'all')->toString();
+            $search = $request->string('search')->toString();
+
+            $totalTenants = Tenant::query()->count();
+            $paidCount = Tenant::query()
+                ->whereHas('rentPayments', fn ($q) => $q->where('billing_month', $billingMonth)->where('is_paid', true))
+                ->count();
+            $totalCollected = (float) TenantRentPayment::query()
+                ->where('billing_month', $billingMonth)
+                ->where('is_paid', true)
+                ->sum('amount');
+
+            $tenants = Tenant::query()
+                ->with([
+                    'media',
+                    'rentPayments' => fn ($q) => $q->where('billing_month', $billingMonth),
+                ])
+                ->when($search !== '', function ($q) use ($search): void {
+                    $q->where(function ($sub) use ($search): void {
+                        $sub->where('app_name', 'like', "%{$search}%")
+                            ->orWhere('slug', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    });
+                })
+                ->when($status === 'paid', fn ($q) => $q->whereHas(
+                    'rentPayments',
+                    fn ($pq) => $pq->where('billing_month', $billingMonth)->where('is_paid', true),
+                ))
+                ->when($status === 'unpaid', fn ($q) => $q->whereDoesntHave(
+                    'rentPayments',
+                    fn ($pq) => $pq->where('billing_month', $billingMonth)->where('is_paid', true),
+                ))
+                ->orderBy('app_name')
+                ->paginate($request->integer('per_page', 20));
+
+            $rows = $tenants->getCollection()->map(function (Tenant $tenant) use ($billingMonth, $request): array {
+                $payment = $tenant->rentPayments->firstWhere('billing_month', $billingMonth);
+                $logo = $tenant->getFirstMedia('logo');
+
+                return [
+                    'tenant_id' => $tenant->id,
+                    'slug' => $tenant->slug,
+                    'app_name' => $tenant->app_name,
+                    'status' => $tenant->status->value,
+                    'logo_url' => MediaUrl::fromMedia($logo, $request),
+                    'logo_thumb_url' => MediaUrl::fromMedia($logo, $request, 'thumb'),
+                    'phone' => $tenant->phone,
+                    'email' => $tenant->email,
+                    'billing_month' => $billingMonth,
+                    'is_paid' => $payment !== null && (bool) $payment->is_paid,
+                    'amount' => $payment?->amount !== null ? (float) $payment->amount : null,
+                    'paid_at' => $payment?->paid_at?->toIso8601String(),
+                    'note' => $payment?->note,
+                    'updated_at' => $payment?->updated_at?->toIso8601String(),
+                ];
+            })->values()->all();
+
+            return response()->json([
+                'data' => $rows,
+                'meta' => [
+                    'current_page' => $tenants->currentPage(),
+                    'last_page' => $tenants->lastPage(),
+                    'per_page' => $tenants->perPage(),
+                    'total' => $tenants->total(),
+                    'billing_month' => $billingMonth,
+                    'summary' => [
+                        'total_tenants' => $totalTenants,
+                        'paid_count' => $paidCount,
+                        'unpaid_count' => max(0, $totalTenants - $paidCount),
+                        'total_collected' => $totalCollected,
+                    ],
+                ],
+            ]);
+        });
     }
 
     public function suspend(Request $request, Tenant $tenant): JsonResponse

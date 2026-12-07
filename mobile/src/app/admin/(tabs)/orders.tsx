@@ -1,10 +1,19 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react-native';
+import { ReceiptText, Search, Store } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchAdminOrdersApi } from '@/api/managementApi';
 import { AppBadge } from '@/components/ui/AppBadge';
+import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
 import { DropdownSelect } from '@/components/ui/DropdownSelect';
 import { EmptyState, ErrorState, SkeletonBox } from '@/components/ui/StateViews';
@@ -22,13 +31,15 @@ export default function AdminOrdersScreen() {
   const palette = useBrandTheme();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
+  const [selectedTenantId, setSelectedTenantId] = useState<number | null>(null);
 
   const queryParams = useMemo(
     () => ({
       search: search.trim() || undefined,
+      tenant_id: selectedTenantId ?? undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
     }),
-    [search, statusFilter],
+    [search, selectedTenantId, statusFilter],
   );
 
   const ordersQuery = useInfiniteQuery({
@@ -45,6 +56,7 @@ export default function AdminOrdersScreen() {
     () => ordersQuery.data?.pages.flatMap((p) => p.data) ?? [],
     [ordersQuery.data],
   );
+  const storeStats = ordersQuery.data?.pages[0]?.meta?.store_stats ?? [];
 
   const renderOrder = ({ item }: { item: OrderSummary }) => {
     const st = ORDER_STATUS_DISPLAY[item.status];
@@ -112,6 +124,75 @@ export default function AdminOrdersScreen() {
           keyExtractor={(item) => String(item.id)}
           renderItem={renderOrder}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, paddingTop: 6 }}
+          ListHeaderComponent={
+            storeStats.length > 0 ? (
+              <View className="mb-3 gap-2">
+                <View className="flex-row items-center justify-between">
+                  {selectedTenantId !== null ? (
+                    <Pressable onPress={() => setSelectedTenantId(null)}>
+                      <Text className="font-label text-xs text-primary">عرض كل المتاجر</Text>
+                    </Pressable>
+                  ) : (
+                    <View />
+                  )}
+                  <View className="flex-row items-center gap-1.5">
+                    <Text className="font-headline text-sm text-on-surface">
+                      إحصائية الطلبات لكل متجر
+                    </Text>
+                    <ReceiptText size={15} color={palette.primary} />
+                  </View>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerClassName="gap-2.5"
+                >
+                  {storeStats.map((stat) => {
+                    const active = selectedTenantId === stat.tenant_id;
+                    return (
+                      <Pressable
+                        key={stat.tenant_id}
+                        onPress={() =>
+                          setSelectedTenantId(active ? null : stat.tenant_id)
+                        }
+                        style={active ? { borderColor: palette.primary } : undefined}
+                        className="rounded-xl border border-outline-subtle bg-surface-card p-3 min-w-[165px] gap-2"
+                      >
+                        <View className="flex-row items-center justify-end gap-2">
+                          <Text
+                            className="font-title text-xs text-on-surface flex-1 text-right"
+                            numberOfLines={1}
+                          >
+                            {stat.app_name}
+                          </Text>
+                          <View className="h-6 w-6 rounded-md overflow-hidden border border-outline-subtle bg-surface items-center justify-center">
+                            <AppImage
+                              uri={stat.logo_thumb_url}
+                              fallback={<Store size={12} color={palette.primary} />}
+                            />
+                          </View>
+                        </View>
+                        <View className="flex-row items-center justify-between gap-2">
+                          <Text className="font-body text-[11px] text-on-surface-muted">
+                            الشهر:{' '}
+                            <Text className="font-headline text-primary">
+                              {formatNumber(stat.month_orders_count)}
+                            </Text>
+                          </Text>
+                          <Text className="font-body text-[11px] text-on-surface-muted">
+                            اليوم:{' '}
+                            <Text className="font-headline text-on-surface">
+                              {formatNumber(stat.today_orders_count)}
+                            </Text>
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : undefined
+          }
           onEndReached={() => {
             if (ordersQuery.hasNextPage && !ordersQuery.isFetchingNextPage) {
               void ordersQuery.fetchNextPage();

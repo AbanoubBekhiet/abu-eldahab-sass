@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnsureMerchantAdmin;
 use App\Http\Middleware\EnsureMerchantOnboarded;
 use App\Http\Middleware\EnsureSuperAdmin;
@@ -33,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.onboarded' => EnsureMerchantOnboarded::class,
             'super_admin' => EnsureSuperAdmin::class,
             'merchant_admin' => EnsureMerchantAdmin::class,
+            'maintenance' => CheckMaintenanceMode::class,
+            'maintenance' => CheckMaintenanceMode::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

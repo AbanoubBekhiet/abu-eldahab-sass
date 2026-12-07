@@ -76,6 +76,12 @@ export const AdminTenantProfilePage = lazy(() =>
   })),
 );
 
+export const AdminRentPaymentsPage = lazy(() =>
+  import('@/features/admin/pages/AdminRentPaymentsPage').then((m) => ({
+    default: m.AdminRentPaymentsPage,
+  })),
+);
+
 export const AdminOrdersPage = lazy(() =>
   import('@/features/admin/pages/AdminOrdersPage').then((m) => ({
     default: m.AdminOrdersPage,

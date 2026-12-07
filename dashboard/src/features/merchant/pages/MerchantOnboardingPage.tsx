@@ -15,6 +15,7 @@ import { useUiStore } from '@/stores/uiStore';
 import type { AuthUser } from '@/types/api';
 import { submitOnboardingApi } from '../api/merchantApi';
 import { BrandColorsSection, SocialLinksSection } from '../components/BrandIdentityFields';
+import { DeliveryAreasInput } from '../components/DeliveryAreasInput';
 import { MobileBrandPreview } from '../components/MobileBrandPreview';
 import { onboardingSchema, type OnboardingFormValues } from '../schemas/merchantSchemas';
 
@@ -47,6 +48,7 @@ export function MerchantOnboardingPage() {
       whatsapp: tenant?.contact.whatsapp ?? '',
       email: tenant?.contact.email ?? user?.email ?? '',
       address: tenant?.contact.address ?? '',
+      delivery_areas: tenant?.delivery_areas ?? [],
       social_links: {
         facebook: tenant?.contact.social_links?.facebook ?? '',
         instagram: tenant?.contact.social_links?.instagram ?? '',
@@ -66,6 +68,7 @@ export function MerchantOnboardingPage() {
       whatsapp: tenant.contact.whatsapp ?? '',
       email: tenant.contact.email ?? user?.email ?? '',
       address: tenant.contact.address ?? '',
+      delivery_areas: tenant.delivery_areas ?? [],
       social_links: {
         facebook: tenant.contact.social_links?.facebook ?? '',
         instagram: tenant.contact.social_links?.instagram ?? '',
@@ -209,6 +212,12 @@ export function MerchantOnboardingPage() {
                 placeholder="الشارع، الحي، المدينة..."
                 error={errors.address?.message}
                 {...register('address')}
+              />
+
+              <DeliveryAreasInput
+                value={watch('delivery_areas') ?? []}
+                onChange={(next) => setValue('delivery_areas', next, { shouldDirty: true })}
+                error={errors.delivery_areas?.message}
               />
             </div>
 

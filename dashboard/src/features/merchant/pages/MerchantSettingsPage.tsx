@@ -17,6 +17,7 @@ import {
   uploadMerchantLogoApi,
 } from '../api/merchantApi';
 import { BrandColorsSection, SocialLinksSection } from '../components/BrandIdentityFields';
+import { DeliveryAreasInput } from '../components/DeliveryAreasInput';
 import { MobileBrandPreview } from '../components/MobileBrandPreview';
 import { settingsSchema, type SettingsFormValues } from '../schemas/merchantSchemas';
 
@@ -31,6 +32,7 @@ function mapTenantToForm(tenant: TenantConfig): SettingsFormValues {
     email: tenant.contact.email ?? '',
     address: tenant.contact.address ?? '',
     delivery_area: tenant.contact.delivery_area ?? '',
+    delivery_areas: tenant.delivery_areas ?? [],
     description: tenant.description ?? '',
     delivery_fee: tenant.delivery_fee ?? 0,
     free_delivery_threshold: tenant.free_delivery_threshold ?? null,
@@ -78,6 +80,7 @@ export function MerchantSettingsPage() {
       email: '',
       address: '',
       delivery_area: '',
+      delivery_areas: [],
       description: '',
       delivery_fee: 0,
       free_delivery_threshold: null,
@@ -206,6 +209,12 @@ export function MerchantSettingsPage() {
               rows={2}
               error={errors.address?.message}
               {...register('address')}
+            />
+
+            <DeliveryAreasInput
+              value={watch('delivery_areas') ?? []}
+              onChange={(next) => setValue('delivery_areas', next, { shouldDirty: true })}
+              error={errors.delivery_areas?.message}
             />
 
             <Textarea

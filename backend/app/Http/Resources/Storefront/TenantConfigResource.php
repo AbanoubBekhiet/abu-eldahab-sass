@@ -44,6 +44,7 @@ class TenantConfigResource extends JsonResource
                 ) ?: (object) [],
             ],
             'description' => $this->description,
+            'delivery_areas' => Tenant::normalizeDeliveryAreas($this->delivery_areas),
             'currency' => $this->currency,
             'delivery_fee' => (float) $this->delivery_fee,
             'free_delivery_threshold' => $this->free_delivery_threshold !== null ? (float) $this->free_delivery_threshold : null,

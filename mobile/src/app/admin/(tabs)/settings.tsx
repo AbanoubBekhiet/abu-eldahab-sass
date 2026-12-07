@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ClipboardList, LogOut, Mail, Phone, Save, ShoppingCart } from 'lucide-react-native';
+import { Banknote, ClipboardList, LogOut, Mail, Phone, Save, ShoppingCart } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -131,6 +131,13 @@ export default function AdminSettingsScreen() {
       <ScrollView contentContainerClassName="gap-4 px-4 py-4 pb-10">
         {/* Oversight Sub-routes */}
         <View className="flex-row gap-2.5">
+          <Pressable
+            onPress={() => router.push('/admin/rent-payments')}
+            className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center gap-1.5"
+          >
+            <Banknote size={20} color={palette.primary} />
+            <Text className="font-title text-xs text-on-surface">الاشتراكات</Text>
+          </Pressable>
           <Pressable
             onPress={() => router.push('/admin/active-carts')}
             className="flex-1 rounded-xl border border-outline-subtle bg-surface-card p-3.5 items-center gap-1.5"

@@ -1,6 +1,8 @@
 import { apiRequest } from '@/lib/api';
 import type {
   ActiveCart,
+  AdminActiveCartsMeta,
+  AdminOrdersMeta,
   AdminOverviewData,
   ApiResponse,
   AuditLogItem,
@@ -15,10 +17,12 @@ import type {
   PlatformSettingsMap,
   ProductItem,
   ProductStatus,
+  RentPaymentsOverviewMeta,
   StaffMember,
   StoreNotification,
   TenantConfig,
   TenantDetail,
+  TenantRentOverviewRow,
   TenantRentPayment,
   TenantSummary,
   UserStatus,
@@ -33,6 +37,14 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   }
   const qs = sp.toString();
   return qs ? `?${qs}` : '';
+}
+
+export async function fetchMaintenanceStatusApi(): Promise<boolean> {
+  const res = await apiRequest<ApiResponse<{ maintenance_mode: boolean }>>(
+    '/public/maintenance-status',
+    { skipAuth: true },
+  );
+  return Boolean(res.data?.maintenance_mode);
 }
 
 export async function loginManagementApi(payload: {
@@ -176,7 +188,7 @@ export async function fetchAdminOrdersApi(params?: {
   tenant_id?: number;
   status?: string;
   search?: string;
-}): Promise<ApiResponse<OrderSummary[], PaginationMeta>> {
+}): Promise<ApiResponse<OrderSummary[], AdminOrdersMeta>> {
   const qs = buildQuery({
     page: params?.page,
     per_page: params?.per_page ?? 15,
@@ -184,7 +196,7 @@ export async function fetchAdminOrdersApi(params?: {
     status: params?.status,
     search: params?.search,
   });
-  return apiRequest<ApiResponse<OrderSummary[], PaginationMeta>>(`/admin/orders${qs}`);
+  return apiRequest<ApiResponse<OrderSummary[], AdminOrdersMeta>>(`/admin/orders${qs}`);
 }
 
 export async function fetchAdminOrderDetailApi(orderId: number): Promise<OrderSummary> {
@@ -196,13 +208,32 @@ export async function fetchAdminActiveCartsApi(params?: {
   page?: number;
   per_page?: number;
   tenant_id?: number;
-}): Promise<ApiResponse<ActiveCart[], PaginationMeta>> {
+}): Promise<ApiResponse<ActiveCart[], AdminActiveCartsMeta>> {
   const qs = buildQuery({
     page: params?.page,
     per_page: params?.per_page ?? 15,
     tenant_id: params?.tenant_id,
   });
-  return apiRequest<ApiResponse<ActiveCart[], PaginationMeta>>(`/admin/active-carts${qs}`);
+  return apiRequest<ApiResponse<ActiveCart[], AdminActiveCartsMeta>>(`/admin/active-carts${qs}`);
+}
+
+export async function fetchAdminRentPaymentsApi(params?: {
+  page?: number;
+  per_page?: number;
+  billing_month?: string;
+  status?: string;
+  search?: string;
+}): Promise<ApiResponse<TenantRentOverviewRow[], RentPaymentsOverviewMeta>> {
+  const qs = buildQuery({
+    page: params?.page,
+    per_page: params?.per_page ?? 20,
+    billing_month: params?.billing_month,
+    status: params?.status,
+    search: params?.search,
+  });
+  return apiRequest<ApiResponse<TenantRentOverviewRow[], RentPaymentsOverviewMeta>>(
+    `/admin/rent-payments${qs}`,
+  );
 }
 
 export async function fetchAdminAuditLogsApi(params?: {
@@ -504,6 +535,7 @@ export async function updateMerchantSettingsApi(payload: {
   email: string;
   address: string;
   delivery_area?: string | null;
+  delivery_areas?: string[];
   description?: string | null;
   delivery_fee: number;
   free_delivery_threshold?: number | null;
@@ -527,6 +559,7 @@ export async function submitMerchantOnboardingApi(payload: {
   whatsapp?: string | null;
   email: string;
   address: string;
+  delivery_areas?: string[];
   social_links?: { facebook?: string | null; instagram?: string | null; tiktok?: string | null };
 }): Promise<TenantConfig> {
   const res = await apiRequest<ApiResponse<TenantConfig>>('/merchant/onboarding', {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Storefront;
 
+use App\Models\Tenant;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAddressRequest extends FormRequest
@@ -17,10 +18,10 @@ class StoreAddressRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'label' => ['required', 'string', 'max:60'],
+            'label' => ['nullable', 'string', 'max:60'],
             'governorate' => ['nullable', 'string', 'max:80'],
             'city' => ['nullable', 'string', 'max:80'],
-            'area' => ['required', 'string', 'max:120'],
+            'area' => ['required', 'string', 'max:120', Tenant::deliveryAreaClosure()],
             'street' => ['required', 'string', 'max:255'],
             'landmark' => ['nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],

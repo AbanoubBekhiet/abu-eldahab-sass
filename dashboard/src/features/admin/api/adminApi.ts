@@ -1,6 +1,8 @@
 import { apiRequest } from '@/lib/api';
 import type {
   ActiveCart,
+  AdminActiveCartsMeta,
+  AdminOrdersMeta,
   AdminOverviewData,
   ApiResponse,
   AuditLogItem,
@@ -8,8 +10,10 @@ import type {
   OrderSummary,
   PaginationMeta,
   PlatformSettingsMap,
+  RentPaymentsOverviewMeta,
   TenantConfig,
   TenantDetail,
+  TenantRentOverviewRow,
   TenantRentPayment,
   TenantSummary,
 } from '@/types/api';
@@ -134,7 +138,7 @@ export async function fetchAdminOrdersApi(params?: {
   tenant_id?: number;
   status?: string;
   search?: string;
-}): Promise<ApiResponse<OrderSummary[], PaginationMeta>> {
+}): Promise<ApiResponse<OrderSummary[], AdminOrdersMeta>> {
   const qs = buildQuery({
     page: params?.page,
     per_page: params?.per_page ?? 15,
@@ -142,7 +146,7 @@ export async function fetchAdminOrdersApi(params?: {
     status: params?.status,
     search: params?.search,
   });
-  return apiRequest<ApiResponse<OrderSummary[], PaginationMeta>>(`/admin/orders${qs}`);
+  return apiRequest<ApiResponse<OrderSummary[], AdminOrdersMeta>>(`/admin/orders${qs}`);
 }
 
 export async function fetchAdminOrderDetailApi(orderId: number): Promise<OrderSummary> {
@@ -154,13 +158,32 @@ export async function fetchAdminActiveCartsApi(params?: {
   page?: number;
   per_page?: number;
   tenant_id?: number;
-}): Promise<ApiResponse<ActiveCart[], PaginationMeta>> {
+}): Promise<ApiResponse<ActiveCart[], AdminActiveCartsMeta>> {
   const qs = buildQuery({
     page: params?.page,
     per_page: params?.per_page ?? 15,
     tenant_id: params?.tenant_id,
   });
-  return apiRequest<ApiResponse<ActiveCart[], PaginationMeta>>(`/admin/active-carts${qs}`);
+  return apiRequest<ApiResponse<ActiveCart[], AdminActiveCartsMeta>>(`/admin/active-carts${qs}`);
+}
+
+export async function fetchAdminRentPaymentsApi(params?: {
+  page?: number;
+  per_page?: number;
+  billing_month?: string;
+  status?: string;
+  search?: string;
+}): Promise<ApiResponse<TenantRentOverviewRow[], RentPaymentsOverviewMeta>> {
+  const qs = buildQuery({
+    page: params?.page,
+    per_page: params?.per_page ?? 20,
+    billing_month: params?.billing_month,
+    status: params?.status,
+    search: params?.search,
+  });
+  return apiRequest<ApiResponse<TenantRentOverviewRow[], RentPaymentsOverviewMeta>>(
+    `/admin/rent-payments${qs}`,
+  );
 }
 
 export async function fetchAdminAuditLogsApi(params?: {

@@ -1,27 +1,34 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from 'expo-router';
-import { Home, Lock, Mail, MapPin, Phone, Store, User } from 'lucide-react-native';
+import { Lock, Mail, Phone, Store, User, Home } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { registerCustomer } from '@/api/storefrontApi';
+import { fetchCart, registerCustomer } from '@/api/storefrontApi';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppImage } from '@/components/ui/AppImage';
 import { AppInput } from '@/components/ui/AppInput';
+import { DeliveryAreaSelector } from '@/components/ui/DeliveryAreaSelector';
 import { MapLocationPicker } from '@/components/ui/MapLocationPicker';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { extractErrorMessage } from '@/lib/api';
+import { queryKeys } from '@/lib/queryKeys';
 import { registerSchema, type RegisterValues } from '@/schemas/storefrontSchemas';
+import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
 export default function CustomerRegisterScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const palette = useBrandTheme();
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
   const tenantConfig = useSessionStore((s) => s.tenantConfig);
+  const setAuth = useSessionStore((s) => s.setAuth);
+  const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const showToast = useToastStore((s) => s.showToast);
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,6 +55,7 @@ export default function CustomerRegisterScreen() {
     },
   });
 
+  const deliveryAreas = tenantConfig?.delivery_areas ?? [];
   const latValue = useWatch({ control, name: 'latitude' });
   const lngValue = useWatch({ control, name: 'longitude' });
 
@@ -59,7 +67,7 @@ export default function CustomerRegisterScreen() {
     setServerError(null);
     setLoading(true);
     try {
-      await registerCustomer({
+      const auth = await registerCustomer({
         name: values.name,
         phone: values.phone,
         email: values.email || null,
@@ -73,8 +81,17 @@ export default function CustomerRegisterScreen() {
         locale: 'ar',
       });
 
-      showToast('تم إنشاء حسابك بنجاح، يرجى تسجيل الدخول الآن', 'success');
-      router.replace('/(auth)/login');
+      await setAuth(auth.user, auth.token);
+      queryClient.removeQueries({ queryKey: ['cart'] });
+      queryClient.removeQueries({ queryKey: ['favorites'] });
+      queryClient.removeQueries({ queryKey: ['addresses'] });
+      queryClient.removeQueries({ queryKey: ['orders'] });
+      const dbCart = await fetchCart();
+      replaceFromServer(tenantSlug, dbCart);
+      queryClient.setQueryData(queryKeys.cart(tenantSlug), dbCart);
+
+      showToast('تم إنشاء حسابك وحفظ عنوانك بنجاح', 'success');
+      router.replace('/(tabs)');
     } catch (err) {
       setServerError(extractErrorMessage(err, 'تعذر إنشاء الحساب.'));
     } finally {
@@ -217,7 +234,11 @@ export default function CustomerRegisterScreen() {
                 onChange={(coords, hint) => {
                   setValue('latitude', coords.latitude, { shouldValidate: true });
                   setValue('longitude', coords.longitude, { shouldValidate: true });
-                  if (hint?.area && !getValues('area')) {
+                  if (
+                    hint?.area &&
+                    !getValues('area') &&
+                    (deliveryAreas.length === 0 || deliveryAreas.includes(hint.area))
+                  ) {
                     setValue('area', hint.area, { shouldValidate: true });
                   }
                   if (hint?.street && !getValues('street')) {
@@ -230,15 +251,12 @@ export default function CustomerRegisterScreen() {
               <Controller
                 control={control}
                 name="area"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <AppInput
-                    label="المنطقة / الحي *"
-                    placeholder="مثال: سموحة"
+                render={({ field: { onChange, value } }) => (
+                  <DeliveryAreaSelector
+                    areas={deliveryAreas}
                     value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
+                    onChange={onChange}
                     error={errors.area?.message}
-                    leadingIcon={<MapPin size={18} color={palette.onSurfaceSubtle} />}
                   />
                 )}
               />
@@ -248,8 +266,8 @@ export default function CustomerRegisterScreen() {
                 name="street"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AppInput
-                    label="اسم الشارع *"
-                    placeholder="مثال: 14 شارع فوزي معاذ"
+                    label="العنوان بالتفصيل *"
+                    placeholder="مثال: 14 شارع فوزي معاذ، عمارة 4، الدور 2"
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}

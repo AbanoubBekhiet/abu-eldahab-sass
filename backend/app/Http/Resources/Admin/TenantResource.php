@@ -45,6 +45,7 @@ class TenantResource extends JsonResource
             'email' => $this->email,
             'address' => $this->address,
             'delivery_area' => $this->delivery_area,
+            'delivery_areas' => Tenant::normalizeDeliveryAreas($this->delivery_areas),
             'social_links' => array_intersect_key(
                 $this->social_links ?? [],
                 array_flip(['facebook', 'instagram', 'tiktok']),

@@ -3,13 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { MapPin, Pencil, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { createAddress, fetchAddresses, updateAddress } from '@/api/storefrontApi';
 import { AppBadge } from '@/components/ui/AppBadge';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
+import { DeliveryAreaSelector } from '@/components/ui/DeliveryAreaSelector';
+import { MapLocationPicker } from '@/components/ui/MapLocationPicker';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/ui/StateViews';
 import { extractErrorMessage } from '@/lib/api';
@@ -25,8 +27,10 @@ export default function AddressesScreen() {
   const queryClient = useQueryClient();
   const palette = useBrandTheme();
   const tenantSlug = useSessionStore((s) => s.tenantSlug);
+  const tenantConfig = useSessionStore((s) => s.tenantConfig);
   const token = useSessionStore((s) => s.token);
   const showToast = useToastStore((s) => s.showToast);
+  const deliveryAreas = tenantConfig?.delivery_areas ?? [];
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerAddress | null>(null);
@@ -41,26 +45,31 @@ export default function AddressesScreen() {
     control,
     handleSubmit,
     reset,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<AddressValues>({
     resolver: zodResolver(addressSchema),
     defaultValues: {
-      label: '',
-      city: '',
       area: '',
       street: '',
       landmark: '',
+      latitude: null,
+      longitude: null,
     },
   });
+
+  const latValue = useWatch({ control, name: 'latitude' });
+  const lngValue = useWatch({ control, name: 'longitude' });
 
   const openCreate = () => {
     setEditing(null);
     reset({
-      label: 'المنزل',
-      city: '',
       area: '',
       street: '',
       landmark: '',
+      latitude: null,
+      longitude: null,
     });
     setFormOpen(true);
   };
@@ -68,11 +77,11 @@ export default function AddressesScreen() {
   const openEdit = (addr: CustomerAddress) => {
     setEditing(addr);
     reset({
-      label: addr.label,
-      city: addr.city ?? '',
       area: addr.area,
       street: addr.street,
       landmark: addr.landmark ?? '',
+      latitude: addr.latitude ?? null,
+      longitude: addr.longitude ?? null,
     });
     setFormOpen(true);
   };
@@ -80,11 +89,12 @@ export default function AddressesScreen() {
   const saveMutation = useMutation({
     mutationFn: async (values: AddressValues) => {
       const payload = {
-        label: values.label,
-        city: values.city || undefined,
+        label: 'عنوان التوصيل',
         area: values.area,
         street: values.street,
         landmark: values.landmark || undefined,
+        latitude: values.latitude ?? undefined,
+        longitude: values.longitude ?? undefined,
       };
       if (editing) {
         return updateAddress(editing.id, payload);
@@ -162,21 +172,19 @@ export default function AddressesScreen() {
               <View className="flex-row items-center justify-between">
                 <AppBadge label="عنوان التوصيل الأساسي" tone="mint" />
                 <Text className="font-headline text-base text-on-surface">
-                  {primaryAddress.label}
+                  {primaryAddress.area}
                 </Text>
               </View>
 
               <Text className="font-body text-sm text-on-surface-muted text-right">
-                {[primaryAddress.area, primaryAddress.street, primaryAddress.city]
-                  .filter(Boolean)
-                  .join('، ')}
+                {primaryAddress.street}
               </Text>
 
               <View className="flex-row items-center justify-end border-t border-outline-subtle pt-2.5">
                 <Pressable
                   onPress={() => openEdit(primaryAddress)}
                   accessibilityRole="button"
-                  accessibilityLabel={`تعديل ${primaryAddress.label}`}
+                  accessibilityLabel="تعديل عنوان التوصيل"
                   className="min-h-[44px] flex-row items-center gap-1 rounded-md border border-outline-subtle bg-surface px-3"
                 >
                   <Text className="font-label text-xs text-primary">تعديل العنوان</Text>
@@ -209,43 +217,34 @@ export default function AddressesScreen() {
                 {editing ? 'تعديل العنوان' : 'إضافة عنوان جديد'}
               </Text>
 
-              <Controller
-                control={control}
-                name="label"
-                render={({ field: { onChange, value } }) => (
-                  <AppInput
-                    label="تسمية العنوان"
-                    placeholder="المنزل / العمل"
-                    value={value}
-                    onChangeText={onChange}
-                    error={errors.label?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="city"
-                render={({ field: { onChange, value } }) => (
-                  <AppInput
-                    label="المدينة / المحافظة"
-                    placeholder="القاهرة / الإسكندرية"
-                    value={value ?? ''}
-                    onChangeText={onChange}
-                    error={errors.city?.message}
-                  />
-                )}
+              <MapLocationPicker
+                latitude={latValue ?? null}
+                longitude={lngValue ?? null}
+                onChange={(coords, hint) => {
+                  setValue('latitude', coords.latitude, { shouldValidate: true });
+                  setValue('longitude', coords.longitude, { shouldValidate: true });
+                  if (
+                    hint?.area &&
+                    !getValues('area') &&
+                    (deliveryAreas.length === 0 || deliveryAreas.includes(hint.area))
+                  ) {
+                    setValue('area', hint.area, { shouldValidate: true });
+                  }
+                  if (hint?.street && !getValues('street')) {
+                    setValue('street', hint.street, { shouldValidate: true });
+                  }
+                }}
+                error={errors.latitude?.message ?? errors.longitude?.message}
               />
 
               <Controller
                 control={control}
                 name="area"
                 render={({ field: { onChange, value } }) => (
-                  <AppInput
-                    label="المنطقة / الحي"
-                    placeholder="سموحة"
+                  <DeliveryAreaSelector
+                    areas={deliveryAreas}
                     value={value}
-                    onChangeText={onChange}
+                    onChange={onChange}
                     error={errors.area?.message}
                   />
                 )}
@@ -256,8 +255,8 @@ export default function AddressesScreen() {
                 name="street"
                 render={({ field: { onChange, value } }) => (
                   <AppInput
-                    label="الشارع"
-                    placeholder="14 شارع فوزي معاذ"
+                    label="العنوان بالتفصيل *"
+                    placeholder="مثال: 14 شارع فوزي معاذ، عمارة 4، الدور 2"
                     value={value}
                     onChangeText={onChange}
                     error={errors.street?.message}

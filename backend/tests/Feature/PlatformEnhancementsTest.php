@@ -1,0 +1,213 @@
+<?php
+
+use App\Enums\CartStatus;
+use App\Enums\OrderStatus;
+use App\Enums\TenantStatus;
+use App\Enums\UserRole;
+use App\Models\Cart;
+use App\Models\Order;
+use App\Models\PlatformSetting;
+use App\Models\Tenant;
+use App\Models\TenantRentPayment;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Laravel\Sanctum\Sanctum;
+
+beforeEach(function (): void {
+    $this->seed(RolePermissionSeeder::class);
+});
+
+it('enforces maintenance mode for storefront, customers, and merchant staff while keeping super admin active', function (): void {
+    $superAdmin = User::factory()->create(['tenant_id' => null, 'email' => 'maint-super@saas.test']);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    $tenant = Tenant::factory()->create(['slug' => 'maint-store', 'status' => TenantStatus::Active, 'onboarded_at' => now()]);
+    $merchant = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'maint-merchant@saas.test']);
+    $merchant->assignRole(UserRole::MerchantAdmin->value);
+    $staff = User::factory()->create(['tenant_id' => $tenant->id, 'email' => 'maint-staff@saas.test']);
+    $staff->assignRole(UserRole::Staff->value);
+    $customer = User::factory()->create(['tenant_id' => $tenant->id, 'phone' => '+201099887766']);
+    $customer->assignRole(UserRole::Customer->value);
+
+    PlatformSetting::setValue('maintenance_mode', true);
+
+    $this->getJson('/api/v1/public/maintenance-status')
+        ->assertOk()
+        ->assertJsonPath('data.maintenance_mode', true);
+
+    $this->getJson('/api/v1/public/stores')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    $this->getJson('/api/v1/storefront/config', ['X-Tenant-Slug' => 'maint-store'])
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    $this->postJson('/api/v1/auth/customer-login', [
+        'identifier' => '+201099887766',
+        'password' => 'password',
+    ])
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'maint-merchant@saas.test',
+        'password' => 'password',
+    ])
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'maint-staff@saas.test',
+        'password' => 'password',
+    ])
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    Sanctum::actingAs($merchant);
+    $this->getJson('/api/v1/merchant/overview')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    $this->getJson('/api/v1/auth/me')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'MAINTENANCE_MODE');
+
+    auth()->forgetGuards();
+    Sanctum::actingAs($superAdmin);
+    $this->getJson('/api/v1/auth/me')->assertOk();
+    $this->getJson('/api/v1/admin/overview')->assertOk();
+    $this->patchJson('/api/v1/admin/settings', ['maintenance_mode' => false])
+        ->assertOk()
+        ->assertJsonPath('data.maintenance_mode', false);
+
+    $this->getJson('/api/v1/public/stores')->assertOk();
+});
+
+it('manages per-store delivery areas and enforces valid customer area selection without requiring label', function (): void {
+    $tenant = Tenant::factory()->create(['slug' => 'areas-store', 'status' => TenantStatus::Active, 'onboarded_at' => now()]);
+    $merchant = User::factory()->create(['tenant_id' => $tenant->id]);
+    $merchant->assignRole(UserRole::MerchantAdmin->value);
+
+    Sanctum::actingAs($merchant);
+    $this->patchJson('/api/v1/merchant/settings', [
+        'delivery_areas' => [' سموحة ', 'رشدي', 'سموحة', ''],
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.delivery_areas', ['سموحة', 'رشدي']);
+
+    auth()->forgetGuards();
+
+    // Invalid area rejected on customer signup
+    $this->postJson('/api/v1/storefront/auth/register', [
+        'name' => 'عميل تجريبي',
+        'phone' => '+201055443322',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+        'area' => 'منطقة غير مدعومة',
+        'street' => 'شارع النصر',
+        'latitude' => 31.2156,
+        'longitude' => 29.9553,
+    ], ['X-Tenant-Slug' => 'areas-store'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['area']);
+
+    // Valid area accepted on signup
+    $registerRes = $this->postJson('/api/v1/storefront/auth/register', [
+        'name' => 'عميل تجريبي',
+        'phone' => '+201055443322',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+        'area' => 'سموحة',
+        'street' => '14 شارع فوزي معاذ',
+        'latitude' => 31.2156,
+        'longitude' => 29.9553,
+    ], ['X-Tenant-Slug' => 'areas-store'])
+        ->assertCreated();
+
+    $token = $registerRes->json('data.token');
+
+    // Update address without label/city using another valid area
+    $this->withToken($token)
+        ->postJson('/api/v1/storefront/addresses', [
+            'area' => 'رشدي',
+            'street' => 'شارع سوريا عمارة 10',
+            'latitude' => 31.229,
+            'longitude' => 29.961,
+        ], ['X-Tenant-Slug' => 'areas-store'])
+        ->assertOk()
+        ->assertJsonPath('data.area', 'رشدي')
+        ->assertJsonPath('data.street', 'شارع سوريا عمارة 10')
+        ->assertJsonPath('data.label', 'عنوان التوصيل');
+});
+
+it('returns monthly rent overview and per-store oversight stats for orders and active carts', function (): void {
+    $superAdmin = User::factory()->create(['tenant_id' => null, 'email' => 'stats-super@saas.test']);
+    $superAdmin->assignRole(UserRole::SuperAdmin->value);
+
+    $storeA = Tenant::factory()->create(['slug' => 'store-a', 'app_name' => 'متجر أ']);
+    $storeB = Tenant::factory()->create(['slug' => 'store-b', 'app_name' => 'متجر ب']);
+
+    $custA = User::factory()->create(['tenant_id' => $storeA->id]);
+    $custA->assignRole(UserRole::Customer->value);
+    $custB = User::factory()->create(['tenant_id' => $storeB->id]);
+    $custB->assignRole(UserRole::Customer->value);
+
+    $month = '2026-12';
+    TenantRentPayment::query()->create([
+        'tenant_id' => $storeA->id,
+        'billing_month' => $month,
+        'is_paid' => true,
+        'amount' => 2000,
+        'paid_at' => now(),
+    ]);
+
+    Order::query()->create([
+        'tenant_id' => $storeA->id,
+        'user_id' => $custA->id,
+        'order_number' => 'ORD-A-TODAY',
+        'subtotal' => 100,
+        'delivery_fee' => 10,
+        'discount_amount' => 0,
+        'total' => 110,
+        'status' => OrderStatus::Pending,
+        'shipping_address_snapshot' => ['area' => 'سموحة', 'street' => 'شارع 1'],
+        'customer_name_snapshot' => $custA->name,
+        'placed_at' => now(),
+    ]);
+
+    Cart::query()->create([
+        'tenant_id' => $storeB->id,
+        'user_id' => $custB->id,
+        'status' => CartStatus::Active,
+        'items_count' => 3,
+        'subtotal' => 150,
+        'last_activity_at' => now(),
+    ]);
+
+    Sanctum::actingAs($superAdmin);
+
+    $this->getJson("/api/v1/admin/rent-payments?billing_month={$month}&status=paid")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.tenant_id', $storeA->id)
+        ->assertJsonPath('meta.summary.paid_count', 1)
+        ->assertJsonPath('meta.summary.unpaid_count', 1)
+        ->assertJsonPath('meta.summary.total_collected', 2000);
+
+    $this->getJson("/api/v1/admin/rent-payments?billing_month={$month}&status=unpaid")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.tenant_id', $storeB->id);
+
+    $ordersRes = $this->getJson('/api/v1/admin/orders')->assertOk();
+    $orderStats = collect($ordersRes->json('meta.store_stats'))->keyBy('tenant_id');
+    expect($orderStats[$storeA->id]['today_orders_count'])->toBe(1)
+        ->and($orderStats[$storeA->id]['month_orders_count'])->toBe(1)
+        ->and($orderStats[$storeB->id]['today_orders_count'])->toBe(0);
+
+    $cartsRes = $this->getJson('/api/v1/admin/active-carts')->assertOk();
+    $cartStats = collect($cartsRes->json('meta.store_stats'))->keyBy('tenant_id');
+    expect($cartStats[$storeB->id]['active_carts_count'])->toBe(1)
+        ->and($cartStats[$storeA->id]['active_carts_count'])->toBe(0);
+});

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import { fetchAuthMeApi } from '@/api/managementApi';
+import { fetchAuthMeApi, fetchMaintenanceStatusApi } from '@/api/managementApi';
 import {
   fetchCart,
   fetchProfile,
@@ -21,10 +21,13 @@ export function useSessionSync() {
   const token = useSessionStore((s) => s.token);
   const setTenantConfig = useSessionStore((s) => s.setTenantConfig);
   const setUser = useSessionStore((s) => s.setUser);
+  const setMaintenanceMode = useSessionStore((s) => s.setMaintenanceMode);
   const clearCart = useCartStore((s) => s.clearCart);
   const replaceFromServer = useCartStore((s) => s.replaceFromServer);
   const pushRegisteredRef = useRef<string | null>(null);
 
+  const userId = user?.id ?? null;
+  const userRole = user?.role ?? null;
   const isCustomer = !user || user.role === 'customer';
 
   const configQuery = useQuery({
@@ -42,8 +45,28 @@ export function useSessionSync() {
   }, [isCustomer, configQuery.data, setTenantConfig]);
 
   useEffect(() => {
+    if (!hydrated || userRole === 'super_admin') return;
+    let cancelled = false;
+    void fetchMaintenanceStatusApi()
+      .then((active) => {
+        if (!cancelled) {
+          setMaintenanceMode(active, null);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, userRole, setMaintenanceMode]);
+
+  useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState !== 'active') return;
+      if (userRole !== 'super_admin') {
+        void fetchMaintenanceStatusApi()
+          .then((active) => setMaintenanceMode(active, null))
+          .catch(() => undefined);
+      }
       if (isCustomer && tenantSlug) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.config(tenantSlug) });
       } else if (token && user && user.role !== 'customer') {
@@ -53,10 +76,7 @@ export function useSessionSync() {
       }
     });
     return () => subscription.remove();
-  }, [queryClient, isCustomer, tenantSlug, token, user, setUser]);
-
-  const userId = user?.id ?? null;
-  const userRole = user?.role ?? null;
+  }, [queryClient, isCustomer, tenantSlug, token, user, userRole, setUser, setMaintenanceMode]);
 
   useEffect(() => {
     if (!hydrated || !token || !userId || userRole === 'customer') return;

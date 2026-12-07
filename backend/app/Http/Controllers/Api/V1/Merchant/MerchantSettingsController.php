@@ -33,7 +33,17 @@ class MerchantSettingsController extends Controller
     {
         /** @var Tenant $tenant */
         $tenant = TenantContext::current()->tenant();
-        $tenant->update($request->validated());
+        $validated = $request->validated();
+
+        if (array_key_exists('delivery_areas', $validated)) {
+            $areas = Tenant::normalizeDeliveryAreas($validated['delivery_areas']);
+            $validated['delivery_areas'] = $areas;
+            if (! array_key_exists('delivery_area', $validated) && $areas !== []) {
+                $validated['delivery_area'] = implode('، ', $areas);
+            }
+        }
+
+        $tenant->update($validated);
 
         $fresh = $tenant->fresh('media') ?? $tenant;
         $this->configCache->forget($fresh);

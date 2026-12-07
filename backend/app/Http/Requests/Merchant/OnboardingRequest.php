@@ -27,6 +27,8 @@ class OnboardingRequest extends FormRequest
             'whatsapp' => ['nullable', 'string', 'max:30'],
             'email' => ['required', 'email', 'max:191'],
             'address' => ['required', 'string', 'max:500'],
+            'delivery_areas' => ['nullable', 'array', 'max:100'],
+            'delivery_areas.*' => ['nullable', 'string', 'max:120'],
             'social_links' => ['nullable', 'array'],
             'social_links.facebook' => ['nullable', 'url', 'max:255'],
             'social_links.instagram' => ['nullable', 'url', 'max:255'],

@@ -37,6 +37,7 @@ export interface TenantConfig {
     social_links: SocialLinks;
   };
   description: string | null;
+  delivery_areas?: string[];
   currency: string;
   delivery_fee: number;
   free_delivery_threshold: number | null;
@@ -312,6 +313,7 @@ export interface TenantSummary {
   email: string | null;
   address: string | null;
   delivery_area: string | null;
+  delivery_areas?: string[];
   social_links: SocialLinks;
   products_count: number;
   orders_count: number;
@@ -391,4 +393,54 @@ export interface PlatformSettingsMap {
   support_phone: string | null;
   maintenance_mode: boolean;
   [key: string]: string | number | boolean | null | undefined;
+}
+
+export interface TenantRentOverviewRow {
+  tenant_id: number;
+  slug: string;
+  app_name: string;
+  status: TenantStatus;
+  logo_url: string | null;
+  logo_thumb_url: string | null;
+  phone: string | null;
+  email: string | null;
+  billing_month: string;
+  is_paid: boolean;
+  amount: number | null;
+  paid_at: string | null;
+  note: string | null;
+  updated_at: string | null;
+}
+
+export interface RentPaymentsOverviewMeta extends PaginationMeta {
+  billing_month: string;
+  summary: {
+    total_tenants: number;
+    paid_count: number;
+    unpaid_count: number;
+    total_collected: number;
+  };
+}
+
+export interface OrdersStoreStat {
+  tenant_id: number;
+  app_name: string;
+  logo_thumb_url: string | null;
+  today_orders_count: number;
+  month_orders_count: number;
+}
+
+export interface ActiveCartsStoreStat {
+  tenant_id: number;
+  app_name: string;
+  logo_thumb_url: string | null;
+  active_carts_count: number;
+}
+
+export interface AdminOrdersMeta extends PaginationMeta {
+  store_stats?: OrdersStoreStat[];
+}
+
+export interface AdminActiveCartsMeta extends PaginationMeta {
+  store_stats?: ActiveCartsStoreStat[];
 }

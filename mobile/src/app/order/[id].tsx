@@ -1,20 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MapPin, RotateCcw } from 'lucide-react-native';
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { MapPin } from 'lucide-react-native';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fetchOrder, reorderOrder } from '@/api/storefrontApi';
+import { fetchOrder } from '@/api/storefrontApi';
 import { AppBadge } from '@/components/ui/AppBadge';
-import { AppButton } from '@/components/ui/AppButton';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { ErrorState, ListSkeleton } from '@/components/ui/StateViews';
-import { extractErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format';
 import { ORDER_STATUS_DISPLAY } from '@/lib/orderStatusDisplay';
 import { queryKeys } from '@/lib/queryKeys';
-import { useCartStore } from '@/stores/cartStore';
 import { useSessionStore } from '@/stores/sessionStore';
-import { useToastStore } from '@/stores/toastStore';
 import { useBrandTheme } from '@/theme/BrandThemeProvider';
 
 const PAYMENT_LABELS = {
@@ -25,31 +21,14 @@ const PAYMENT_LABELS = {
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const palette = useBrandTheme();
   const tenantSlug = useSessionStore((s) => s.tenantSlug) ?? '';
   const currency = useSessionStore((s) => s.tenantConfig?.currency) ?? 'ج.م';
-  const replaceFromServer = useCartStore((s) => s.replaceFromServer);
-  const showToast = useToastStore((s) => s.showToast);
 
   const orderQuery = useQuery({
     queryKey: queryKeys.order(tenantSlug, id ?? ''),
     queryFn: () => fetchOrder(id ?? ''),
     enabled: Boolean(tenantSlug && id),
-  });
-
-  const reorderMutation = useMutation({
-    mutationFn: () => reorderOrder(id ?? ''),
-    onSuccess: (cart) => {
-      replaceFromServer(tenantSlug, cart);
-      queryClient.setQueryData(queryKeys.cart(tenantSlug), cart);
-      showToast('تمت إضافة منتجات الطلب إلى السلة', 'success');
-      router.push('/(tabs)/cart');
-    },
-    onError: (err) => {
-      showToast(extractErrorMessage(err, 'تعذر إعادة الطلب.'), 'error');
-    },
   });
 
   const order = orderQuery.data;
@@ -215,14 +194,6 @@ export default function OrderDetailScreen() {
             </View>
           ) : null}
 
-          <AppButton
-            label="إعادة طلب نفس المنتجات"
-            variant="mint"
-            loading={reorderMutation.isPending}
-            icon={<RotateCcw size={16} color={palette.onMintSurface} />}
-            onPress={() => reorderMutation.mutate()}
-            fullWidth
-          />
         </ScrollView>
       )}
     </SafeAreaView>

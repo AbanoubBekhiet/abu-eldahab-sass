@@ -10,10 +10,16 @@ export interface TenantSuspensionInfo {
   tenantName: string | null;
 }
 
+export interface MaintenanceModeState {
+  active: boolean;
+  message: string | null;
+}
+
 interface SessionState {
   tenantSlug: string | null;
   tenantConfig: TenantConfig | null;
   tenantSuspended: TenantSuspensionInfo | null;
+  maintenanceMode: MaintenanceModeState;
   user: CustomerUser | null;
   token: string | null;
   originalAdminToken: string | null;
@@ -23,6 +29,8 @@ interface SessionState {
   setTenantConfig: (config: TenantConfig | null) => void;
   setTenantSuspended: (info: TenantSuspensionInfo | null) => void;
   clearTenantSuspended: () => void;
+  setMaintenanceMode: (active: boolean, message?: string | null) => void;
+  clearMaintenanceMode: () => void;
   setAuth: (user: CustomerUser, token: string) => Promise<void>;
   startImpersonation: (user: CustomerUser, impersonationToken: string) => Promise<void>;
   finishImpersonation: (adminUser: CustomerUser) => Promise<void>;
@@ -39,6 +47,7 @@ export const useSessionStore = create<SessionState>()(
       tenantSlug: initialEnvSlug,
       tenantConfig: null,
       tenantSuspended: null,
+      maintenanceMode: { active: false, message: null },
       user: null,
       token: null,
       originalAdminToken: null,
@@ -86,6 +95,14 @@ export const useSessionStore = create<SessionState>()(
 
       clearTenantSuspended: () => {
         set({ tenantSuspended: null });
+      },
+
+      setMaintenanceMode: (active, message = null) => {
+        set({ maintenanceMode: { active, message } });
+      },
+
+      clearMaintenanceMode: () => {
+        set({ maintenanceMode: { active: false, message: null } });
       },
 
       setAuth: async (user, token) => {

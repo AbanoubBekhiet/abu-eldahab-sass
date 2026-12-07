@@ -51,8 +51,8 @@ export const registerSchema = z
     street: z
       .string()
       .trim()
-      .min(3, 'أدخل اسم الشارع.')
-      .max(255, 'تفاصيل الشارع طويلة جداً.'),
+      .min(3, 'أدخل العنوان بالتفصيل.')
+      .max(255, 'تفاصيل العنوان طويلة جداً.'),
     landmark: z.string().trim().max(255).optional().or(z.literal('')),
     latitude: z.number().nullable(),
     longitude: z.number().nullable(),
@@ -93,26 +93,32 @@ export const profileSchema = z.object({
     .or(z.literal('')),
 });
 
-export const addressSchema = z.object({
-  label: z
-    .string()
-    .trim()
-    .min(2, 'أدخل اسم العنوان (مثل: المنزل أو العمل).')
-    .max(60, 'اسم العنوان طويل جداً.'),
-  city: z.string().trim().max(80, 'اسم المدينة طويل جداً.').optional().or(z.literal('')),
-  area: z
-    .string()
-    .trim()
-    .min(2, 'أدخل المنطقة أو الحي.')
-    .max(120, 'اسم المنطقة طويل جداً.'),
-  street: z
-    .string()
-    .trim()
-    .min(3, 'أدخل اسم الشارع.')
-    .max(255, 'تفاصيل الشارع طويلة جداً.'),
-  landmark: z.string().trim().max(255).optional().or(z.literal('')),
-  delivery_notes: z.string().trim().max(500).optional().or(z.literal('')),
-});
+export const addressSchema = z
+  .object({
+    area: z
+      .string()
+      .trim()
+      .min(2, 'اختر المنطقة أو أدخلها.')
+      .max(120, 'اسم المنطقة طويل جداً.'),
+    street: z
+      .string()
+      .trim()
+      .min(3, 'أدخل العنوان بالتفصيل.')
+      .max(255, 'تفاصيل العنوان طويلة جداً.'),
+    landmark: z.string().trim().max(255).optional().or(z.literal('')),
+    delivery_notes: z.string().trim().max(500).optional().or(z.literal('')),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.latitude === null || data.longitude === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'يرجى تحديد موقعك على الخريطة.',
+        path: ['latitude'],
+      });
+    }
+  });
 
 export const checkoutSchema = z
   .object({

@@ -98,6 +98,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         }),
       );
     }
+    if (
+      response.status === 503 &&
+      payload?.code === 'MAINTENANCE_MODE' &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('tatbeky:maintenance-mode', {
+          detail: { message: payload.message },
+        }),
+      );
+    }
     const rawMessage = payload?.message?.trim() ?? '';
     const friendlyMessage =
       rawMessage && !rawMessage.startsWith('<') && rawMessage !== 'Server Error'

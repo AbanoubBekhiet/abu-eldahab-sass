@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchAuthMeApi, submitMerchantOnboardingApi } from '@/api/managementApi';
+import { DeliveryAreasEditor } from '@/components/management/DeliveryAreasEditor';
 import { AppButton } from '@/components/ui/AppButton';
 import { AppInput } from '@/components/ui/AppInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
@@ -26,6 +27,7 @@ export default function MerchantOnboardingScreen() {
   const [whatsapp, setWhatsapp] = useState(user?.tenant?.contact?.whatsapp ?? '');
   const [email, setEmail] = useState(user?.tenant?.contact?.email ?? user?.email ?? '');
   const [address, setAddress] = useState(user?.tenant?.contact?.address ?? '');
+  const [deliveryAreas, setDeliveryAreas] = useState<string[]>(user?.tenant?.delivery_areas ?? []);
   const [primaryColor, setPrimaryColor] = useState(user?.tenant?.colors?.primary ?? '#1B365D');
 
   const submitMutation = useMutation({
@@ -39,6 +41,7 @@ export default function MerchantOnboardingScreen() {
         whatsapp: whatsapp.trim() || null,
         email: email.trim(),
         address: address.trim(),
+        delivery_areas: deliveryAreas,
       }),
     onSuccess: async () => {
       try {
@@ -100,6 +103,7 @@ export default function MerchantOnboardingScreen() {
               onChangeText={setEmail}
             />
             <AppInput label="عنوان المتجر *" value={address} onChangeText={setAddress} />
+            <DeliveryAreasEditor areas={deliveryAreas} onChange={setDeliveryAreas} />
             <AppInput
               label="اللون الرئيسي (#RRGGBB)"
               autoCapitalize="none"

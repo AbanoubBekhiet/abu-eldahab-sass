@@ -27,6 +27,8 @@ class MerchantOnboardingController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($tenant, $validated, $request): void {
+            $deliveryAreas = Tenant::normalizeDeliveryAreas($validated['delivery_areas'] ?? null);
+
             $tenant->update([
                 'app_name' => $validated['app_name'],
                 'app_name_en' => null,
@@ -37,6 +39,8 @@ class MerchantOnboardingController extends Controller
                 'whatsapp' => $validated['whatsapp'] ?? null,
                 'email' => $validated['email'],
                 'address' => $validated['address'],
+                'delivery_areas' => $deliveryAreas,
+                'delivery_area' => $deliveryAreas !== [] ? implode('، ', $deliveryAreas) : $tenant->delivery_area,
                 'social_links' => $validated['social_links'] ?? null,
                 'onboarded_at' => $tenant->onboarded_at ?? now(),
                 'status' => $tenant->isSuspended() ? TenantStatus::Suspended : TenantStatus::Active,

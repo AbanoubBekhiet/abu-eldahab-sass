@@ -30,7 +30,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
     // Dashboard & Super Admin Auth (no public merchant registration)
     Route::prefix('auth')->group(function (): void {
         Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth');
-        Route::post('customer-login', [StorefrontAuthController::class, 'loginDirect'])->middleware('throttle:auth');
+        Route::post('customer-login', [StorefrontAuthController::class, 'loginDirect'])->middleware(['throttle:auth', 'maintenance']);
 
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('logout', [AuthController::class, 'logout']);
@@ -42,6 +42,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
     Route::prefix('admin')->middleware(['auth:sanctum', 'super_admin'])->group(function (): void {
         Route::get('overview', [AdminOverviewController::class, 'index']);
 
+        Route::get('rent-payments', [AdminTenantController::class, 'rentPaymentsOverview']);
         Route::get('tenants', [AdminTenantController::class, 'index']);
         Route::post('tenants', [AdminTenantController::class, 'store']);
         Route::get('tenants/{tenant}', [AdminTenantController::class, 'show']);
@@ -61,7 +62,7 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
     });
 
     // Merchant Portal Routes (merchant_admin, staff, or impersonating super_admin)
-    Route::prefix('merchant')->middleware(['auth:sanctum', 'tenant.auth'])->group(function (): void {
+    Route::prefix('merchant')->middleware(['auth:sanctum', 'maintenance:allow_super_admin', 'tenant.auth'])->group(function (): void {
         // Onboarding & Settings allowed before onboarding completion
         Route::post('onboarding', [MerchantOnboardingController::class, 'store']);
         Route::get('settings', [MerchantSettingsController::class, 'show']);
@@ -109,11 +110,12 @@ Route::prefix('v1')->middleware(['throttle:api'])->group(function (): void {
         });
     });
 
-    // Public directory of active, onboarded stores (for store selector & customer onboarding)
-    Route::get('public/stores', [StorefrontConfigController::class, 'stores']);
+    // Public platform maintenance status & directory of active, onboarded stores
+    Route::get('public/maintenance-status', [StorefrontConfigController::class, 'maintenanceStatus']);
+    Route::get('public/stores', [StorefrontConfigController::class, 'stores'])->middleware('maintenance');
 
     // Customer Mobile Storefront Routes (resolved by X-Tenant-ID or X-Tenant-Slug)
-    Route::prefix('storefront')->middleware(['tenant.storefront'])->group(function (): void {
+    Route::prefix('storefront')->middleware(['maintenance', 'tenant.storefront'])->group(function (): void {
         Route::get('config', [StorefrontConfigController::class, 'show']);
         Route::get('categories', [StorefrontCatalogController::class, 'categories']);
         Route::get('products', [StorefrontCatalogController::class, 'products']);

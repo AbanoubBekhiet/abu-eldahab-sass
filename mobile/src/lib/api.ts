@@ -205,6 +205,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       });
     }
     const rawMessage = parsed?.message as string | undefined;
+    if (response.status === 503 && code === 'MAINTENANCE_MODE') {
+      useSessionStore.getState().setMaintenanceMode(true, rawMessage ?? null);
+    }
     const message =
       rawMessage && !rawMessage.startsWith('<') && rawMessage !== 'Server Error'
         ? rawMessage

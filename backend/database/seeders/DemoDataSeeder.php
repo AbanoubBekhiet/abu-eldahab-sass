@@ -59,6 +59,7 @@ class DemoDataSeeder extends Seeder
                 'email' => 'ops@alkhair-market.eg',
                 'address' => '14 شارع فوزي معاذ، سموحة، الإسكندرية',
                 'delivery_area' => 'سموحة، رشدي، سيدي جابر — الإسكندرية',
+                'delivery_areas' => ['سموحة', 'رشدي', 'سيدي جابر', 'كفر عبده', 'محطة الرمل'],
                 'social_links' => [
                     'facebook' => 'https://facebook.com/alkhairmarket',
                     'instagram' => 'https://instagram.com/alkhairmarket',
@@ -125,6 +126,7 @@ class DemoDataSeeder extends Seeder
                 'email' => 'hello@alnil-store.eg',
                 'address' => 'شارع 9، المعادي، القاهرة',
                 'delivery_area' => 'المعادي، دجلة، زهراء المعادي',
+                'delivery_areas' => ['المعادي', 'دجلة', 'زهراء المعادي', 'المقطم'],
                 'currency' => 'EGP',
                 'delivery_fee' => 25,
                 'onboarded_at' => now(),

@@ -180,11 +180,21 @@ describe('Storefront Arabic Zod schemas', () => {
 
     expect(
       addressSchema.safeParse({
-        label: 'المنزل',
         area: 'سموحة',
         street: '14 شارع فوزي معاذ',
+        latitude: 31.2156,
+        longitude: 29.9553,
       }).success,
     ).toBe(true);
+
+    expect(
+      addressSchema.safeParse({
+        area: 'سموحة',
+        street: '14 شارع فوزي معاذ',
+        latitude: null,
+        longitude: null,
+      }).success,
+    ).toBe(false);
 
     expect(
       checkoutSchema.safeParse({
@@ -300,5 +310,16 @@ describe('Storefront Arabic Zod schemas', () => {
     expect(buildGoogleMapsUrl({ addressText: 'سموحة الإسكندرية' })).toContain(
       'https://www.google.com/maps/search/?api=1&query=',
     );
+
+    useSessionStore.getState().setMaintenanceMode(true, 'صيانة مجدولة');
+    expect(useSessionStore.getState().maintenanceMode).toEqual({
+      active: true,
+      message: 'صيانة مجدولة',
+    });
+    useSessionStore.getState().clearMaintenanceMode();
+    expect(useSessionStore.getState().maintenanceMode).toEqual({
+      active: false,
+      message: null,
+    });
   });
 });

@@ -35,7 +35,7 @@ class StorefrontAddressController extends Controller
     {
         /** @var User $customer */
         $customer = $request->user();
-        $validated = $request->validated();
+        $validated = $this->withDefaultLabel($request->validated());
 
         [$address, $wasCreated] = DB::transaction(function () use ($customer, $validated): array {
             $existing = CustomerAddress::query()
@@ -67,7 +67,7 @@ class StorefrontAddressController extends Controller
     {
         Gate::authorize('update', $address);
 
-        $validated = $request->validated();
+        $validated = $this->withDefaultLabel($request->validated());
 
         DB::transaction(function () use ($address, $validated): void {
             if (! empty($validated['is_default'])) {
@@ -90,5 +90,19 @@ class StorefrontAddressController extends Controller
         $address->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withDefaultLabel(array $validated): array
+    {
+        $label = $validated['label'] ?? null;
+        if (! is_string($label) || trim($label) === '') {
+            $validated['label'] = 'عنوان التوصيل';
+        }
+
+        return $validated;
     }
 }

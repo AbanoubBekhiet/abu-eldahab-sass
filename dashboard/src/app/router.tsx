@@ -5,6 +5,7 @@ import {
   AdminAuditLogsPage,
   AdminOrdersPage,
   AdminOverviewPage,
+  AdminRentPaymentsPage,
   AdminSettingsPage,
   AdminTenantProfilePage,
   AdminTenantsPage,
@@ -177,6 +178,16 @@ export const router = createBrowserRouter([
       <RouteSuspense>
         <ProtectedRoute portal="admin" allowedRoles={['super_admin']}>
           <AdminTenantProfilePage />
+        </ProtectedRoute>
+      </RouteSuspense>
+    ),
+  },
+  {
+    path: '/admin/rent-payments',
+    element: (
+      <RouteSuspense>
+        <ProtectedRoute portal="admin" allowedRoles={['super_admin']}>
+          <AdminRentPaymentsPage />
         </ProtectedRoute>
       </RouteSuspense>
     ),
